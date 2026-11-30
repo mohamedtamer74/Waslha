@@ -1,0 +1,9 @@
+﻿global using Microsoft.AspNetCore.Identity;
+global using Microsoft.Extensions.Localization;
+global using Template.Domain.Interfaces;
+global using Templete.Core.Consts;
+global using Templete.Core.Enums;
+global using Templete.Domain.Bases;
+global using Templete.Domain.Entities;
+global using Templete.Domain.Interfaces;
+global using Templete.Domain.Models;

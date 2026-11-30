@@ -1,0 +1,21 @@
+.courier-order-views { display: inline-flex; gap: 6px; padding: 5px; margin-block-end: 16px;
+  max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
+.courier-order-views button { display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 40px; padding: 7px 12px; border: 1px solid transparent; border-radius: var(--radius-sm);
+  color: var(--fog); background: transparent; font: inherit; cursor: pointer; }
+.courier-order-views button:hover { color: var(--paper); }
+.courier-order-views button[aria-pressed="true"] { color: var(--paper); border-color: var(--line-strong); background: var(--surface-3); }
+.courier-order-views button[aria-pressed="true"] lucide-icon { color: var(--signal); }
+.courier-order-toolbar, .courier-report-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.courier-order-toolbar { padding: 14px; justify-content: space-between; border-block-end: 1px solid var(--line); }
+.courier-order-toolbar label { display: grid; gap: 5px; color: var(--fog); font-size: .9rem; }
+.courier-order-toolbar :is(select, input) { min-height: 40px; padding-inline: 10px; color: var(--paper);
+  border: 1px solid var(--line-strong); background: var(--inset); border-radius: var(--radius-sm); font: inherit; }
+.courier-status-filter select { min-width: 145px; }
+@media (max-width: 480px) {
+  .courier-order-views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .courier-order-views button { gap: 4px; padding-inline: 4px; font-size: .78rem; }
+  .courier-order-toolbar label { min-width: 0; }
+  .courier-report-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .courier-report-form input { width: 100%; min-width: 0; }
+}

@@ -1,0 +1,42 @@
+<wasalha-admin-dialog [title]="(returnOrder() ? lang.text('مرتجع رقم ') : lang.text('طلب رقم ')) + order().id"
+  [busy]="busy()" (dismissed)="dismissed.emit()">
+  <dl class="admin-detail-grid">
+    <div><dt>{{ lang.text('الحالة') }}</dt><dd>{{ lang.text(stateLabel()) }}</dd></div>
+    <div><dt>{{ lang.text('النشاط') }}</dt><dd>{{ order().businessName }}</dd></div>
+    <div><dt>{{ lang.text('العميل') }}</dt><dd>{{ order().customerName }}</dd></div>
+    <div><dt>{{ lang.text('التليفون') }}</dt><dd><a [href]="'tel:' + order().customerPhone"><bdi>{{ order().customerPhone }}</bdi></a></dd></div>
+    <div><dt>{{ lang.text('المنطقة') }}</dt><dd>{{ order().areaName }}</dd></div>
+    @if (detail(); as item) {
+      <div><dt>{{ lang.text('موعد التوصيل') }}</dt><dd><bdi>{{ item.scheduledDeliveryDate | date:'dd/MM/yyyy، HH:mm' }}</bdi></dd></div>
+      <div><dt>{{ lang.text('طريقة الدفع') }}</dt><dd>{{ lang.text(paymentMethods[item.paymentMethod]) }}</dd></div>
+      @if (item.deliveryStatus <= 3) {
+        <div><dt>{{ lang.text(item.deliveryStatus === 3 ? 'النقد المحصّل' : 'التحصيل عند التسليم') }}</dt>
+          <dd>{{ item.cashDue | number:'1.2-2' }} {{ lang.text('ج.م') }}</dd></div>
+      }
+    }
+    @if (returnOrder(); as item) {
+      <div><dt>{{ lang.text('نوع المرتجع') }}</dt><dd>{{ lang.text(returnTypes[item.returnStatus]) }}</dd></div>
+      <div><dt>{{ lang.text('رد المبلغ') }}</dt><dd>{{ lang.text(item.paymentMethod === 0 ? 'عن طريق المندوب' : 'خارج النظام') }}</dd></div>
+      <div><dt>{{ lang.text('المبلغ المسترد') }}</dt><dd>{{ item.refundAmount | number:'1.2-2' }} {{ lang.text('ج.م') }}</dd></div>
+      <div><dt>{{ lang.text('قيمة الاستبدال') }}</dt><dd>{{ item.exchangeAmount | number:'1.2-2' }} {{ lang.text('ج.م') }}</dd></div>
+      <div><dt>{{ lang.text('دافع رسوم الاستلام') }}</dt><dd>{{ lang.text(payers[item.payer]) }}</dd></div>
+      @if (item.reason) { <div><dt>{{ lang.text('السبب') }}</dt><dd>{{ item.reason }}</dd></div> }
+    }
+  </dl>
+  @if (error()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+  @if (confirmation(); as command) {
+    <p>{{ lang.text('تأكيد «') }}{{ lang.text(command.label) }}{{ lang.text('»؟') }}</p>
+    <div class="admin-dialog-actions">
+      <button class="button secondary" type="button" [disabled]="busy()" (click)="confirmation.set(null)">{{ lang.text('رجوع') }}</button>
+      <button class="button primary" type="button" [disabled]="busy()" (click)="confirm(command)">{{ lang.text('تأكيد الإجراء') }}</button>
+    </div>
+  } @else {
+    <div class="admin-dialog-actions">
+      <button class="button secondary" type="button" (click)="dismissed.emit()">{{ lang.text('إغلاق') }}</button>
+      @for (command of commands(); track command.action; let first = $first) {
+        <button class="button" [class.primary]="first" [class.secondary]="!first" type="button"
+          (click)="confirmation.set(command)">{{ lang.text(command.label) }}</button>
+      }
+    </div>
+  }
+</wasalha-admin-dialog>

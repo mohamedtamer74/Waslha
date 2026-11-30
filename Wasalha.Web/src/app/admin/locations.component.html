@@ -1,0 +1,100 @@
+<header class="admin-heading">
+  <div>
+    <h1>{{ lang.text('نطاق التوصيل') }}</h1>
+    <p>{{ lang.text('أضف محافظة، ثم مدينة تابعة لها، ثم حدّد المناطق وسعر التوصيل لكل منطقة.') }}</p>
+  </div>
+  <button type="button" class="button primary" (click)="open('Governorates')">
+    <lucide-icon [img]="icons.Plus" [size]="17" /> {{ lang.text('إضافة محافظة') }}
+  </button>
+</header>
+
+@if (success()) { <p class="admin-banner success" role="status">{{ lang.text(success()) }}</p> }
+
+<div class="admin-cards">
+  @for (level of levels; track level.kind) {
+    <div class="admin-panel admin-metric">
+      <span class="admin-avatar"><lucide-icon [img]="level.icon" [size]="18" /></span>
+      <dl>
+        <dt>{{ lang.text(level.title) }} {{ parent(level.kind) ? lang.text('ضمن ') + parent(level.kind)?.name : '' }}</dt>
+        <dd>{{ lists()[level.kind].loading || lists()[level.kind].error || (level.kind !== 'Governorates' && !parent(level.kind)) ? '—' : (lists()[level.kind].items.length | number) }}</dd>
+      </dl>
+    </div>
+  }
+</div>
+
+<div class="admin-geo">
+  @for (level of levels; track level.kind) {
+    @let list = lists()[level.kind];
+    @let within = parent(level.kind);
+    <section class="admin-panel" [attr.aria-label]="lang.text(level.title)">
+      <div class="admin-panel-head">
+        <div>
+          <h2>{{ lang.text(level.title) }}</h2>
+          <p>{{ within?.name || (level.kind === 'Governorates' ? lang.text('محافظات التوصيل') : level.kind === 'Cities' ? lang.text('اختر محافظة') : lang.text('اختر مدينة')) }}</p>
+        </div>
+        @if (level.kind !== 'Governorates') {
+          <button type="button" class="button secondary compact" [disabled]="!within"
+            (click)="open(level.kind)"><lucide-icon [img]="icons.Plus" [size]="15" /> {{ lang.text('إضافة') }} {{ lang.text(level.singular) }}</button>
+        }
+      </div>
+      @if (list.loading) {
+        <p class="admin-empty" role="status">{{ lang.text('جارٍ التحميل…') }}</p>
+      } @else if (list.error) {
+        <div class="admin-empty" role="alert"><p>{{ lang.text(list.error) }}</p><button type="button" class="button text compact" (click)="load(level.kind)">{{ lang.text('إعادة المحاولة') }}</button></div>
+      } @else if (!list.items.length) {
+        <p class="admin-empty">
+          @if (level.kind !== 'Governorates' && !within) {
+            {{ level.kind === 'Cities' ? lang.text('اختر محافظة لعرض مدنها وإضافة مدينة.') : lang.text('اختر مدينة لعرض مناطقها وإضافة منطقة.') }}
+          } @else { {{ lang.text('لا توجد') }} {{ lang.text(level.title) }} {{ lang.text('مضافة.') }} }
+        </p>
+      } @else {
+        <ul class="admin-location-list">
+          @for (item of list.items; track item.id) {
+            <li class="admin-location-row" [class.active]="active(level.kind, item.id)">
+              @if (level.kind === 'Areas') {
+                <span class="admin-location-name">{{ item.name }}</span>
+                <span class="admin-price">{{ item.deliveryPrice | number:'1.0-2' }} {{ lang.text('ج.م') }}</span>
+              } @else {
+                <button class="admin-location-name" type="button" (click)="select(level.kind, item)"
+                  [attr.aria-pressed]="active(level.kind, item.id)">{{ item.name }}
+                  <lucide-icon [img]="icons.ChevronLeft" [size]="15" />
+                </button>
+              }
+              <button type="button" class="icon-button" [attr.aria-label]="lang.text('تعديل ') + item.name" [title]="lang.text('تعديل')"
+                (click)="open(level.kind, item)"><lucide-icon [img]="icons.Pencil" [size]="15" /></button>
+              <button type="button" class="icon-button" [attr.aria-label]="lang.text('حذف ') + item.name" [title]="lang.text('حذف')"
+                (click)="open(level.kind, item, true)"><lucide-icon [img]="icons.Trash2" [size]="15" /></button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>
+
+@if (editor(); as current) {
+  <wasalha-admin-dialog [title]="lang.text(title())" [busy]="busy()" (dismissed)="editor.set(null)">
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+      @if (current.deleting) {
+        <p>{{ lang.text('هل تريد حذف «') }}{{ current.record?.name }}{{ lang.text('»؟') }}</p>
+      } @else {
+        <div class="admin-form-grid">
+          @if (parent(current.kind); as within) {
+            <p class="admin-subtle wide">{{ current.kind === 'Cities' ? lang.text('المحافظة') : lang.text('المدينة') }} · {{ within.name }}</p>
+          }
+          <label class="wide">{{ lang.text('الاسم') }} <input autofocus formControlName="name" maxlength="120" required /></label>
+          @if (current.kind === 'Areas') {
+            <label>{{ lang.text('سعر التوصيل بالجنيه') }} <input formControlName="price" type="number" min="0" step="0.01" required /></label>
+          }
+        </div>
+      }
+      @if (error()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+      <div class="admin-dialog-actions">
+        <button class="button secondary" type="button" [disabled]="busy()" (click)="editor.set(null)">{{ lang.text('إلغاء') }}</button>
+        <button class="button" [class.primary]="!current.deleting" [class.danger]="current.deleting" [disabled]="busy()" type="submit">
+          {{ busy() ? lang.text('جارٍ الحفظ…') : current.deleting ? lang.text('تأكيد الحذف') : lang.text('حفظ') }}
+        </button>
+      </div>
+    </form>
+  </wasalha-admin-dialog>
+}

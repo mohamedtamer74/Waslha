@@ -1,0 +1,185 @@
+<header class="admin-heading">
+  <div>
+    <h1>{{ lang.text(directory?.title ?? 'المستخدمون') }}</h1>
+    <p>{{ lang.text(directory?.description ?? 'أنشئ حسابات فريق العمل والتجّار، وعدّل بيانات الحسابات والأدوار المسندة إليها.') }}</p>
+  </div>
+  <button class="button primary" type="button" (click)="startCreate()">
+    <lucide-icon [img]="icons.Plus" [size]="17" /> {{ lang.text(directory?.add ?? 'إضافة مستخدم') }}
+  </button>
+</header>
+
+@if (success()) { <p class="admin-banner success" role="status">{{ lang.text(success()) }}</p> }
+@if (error() && !dialog()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+
+<section class="admin-panel" [attr.aria-label]="lang.text(directory?.title ?? 'سجل المستخدمين')">
+  <form class="admin-toolbar" (submit)="search($event, searchField.value)">
+    <label class="admin-search">{{ lang.text('البحث') }} <input #searchField type="search" [placeholder]="lang.text('الاسم أو اسم المستخدم')" /></label>
+    @if (!fixedKind) {
+      <label class="admin-filter">{{ lang.text('نوع الحساب') }}
+        <wasalha-select fieldId="user-role" [placeholder]="lang.text('كل الأدوار')" name="role"
+          [options]="roleOptions" [ngModel]="role()" (ngModelChange)="setRole($any($event))" />
+      </label>
+    }
+    <button class="button secondary" type="submit"><lucide-icon [img]="icons.Search" [size]="16" /> {{ lang.text('بحث') }}</button>
+  </form>
+  @if (loading()) {
+    <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل الحسابات…') }}</p>
+  } @else if (listError()) {
+    <div class="admin-empty" role="alert"><p>{{ lang.text(listError()) }}</p><button type="button" class="button text compact" (click)="load()">{{ lang.text('إعادة المحاولة') }}</button></div>
+  } @else {
+    @let page = data();
+    @if (page && page.data.length) {
+      <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول ') + lang.text(directory?.title ?? 'المستخدمين')">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ lang.text('الحساب') }}</th><th scope="col">{{ lang.text(directory?.column ?? 'الأدوار') }}</th>
+              <th scope="col">{{ lang.text('رقم الهاتف') }}</th><th scope="col">{{ lang.text('الإجراءات') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of page.data; track item.id) {
+              <tr>
+                <td><div class="admin-person">
+                  <span class="admin-avatar"><lucide-icon [img]="icons.UserRound" [size]="16" /></span>
+                  <div><button type="button" [disabled]="opening()" (click)="open('view', item)">{{ item.name || item.username }}</button>
+                    <span dir="auto">{{ item.username }}</span></div>
+                </div></td>
+                <td>
+                  @switch (fixedKind) {
+                    @case ('Merchant') { {{ item.freeDeliveryRetries ?? '—' }} }
+                    @case ('Employee') {
+                      <div>{{ item.merchantName || '—' }}</div>
+                      <span class="admin-subtle">{{ item.businessAssignments?.length ?? 0 }} {{ lang.text('نشاط مسند') }}</span>
+                    }
+                    @case ('Delivery') { {{ lang.text(deliveryPay(item)) }} }
+                    @default {
+                      <div class="admin-badges">
+                        @for (entry of item.roles; track entry.id) { <span class="admin-badge">{{ lang.text(roleName(entry.name)) }}</span> }
+                        @empty { @if (role()) { <span class="admin-badge">{{ lang.text(roleName(role())) }}</span> } @else { <span class="admin-subtle">{{ lang.text('بلا دور') }}</span> } }
+                      </div>
+                    }
+                  }
+                </td>
+                <td><bdi>{{ item.phoneNumber || '—' }}</bdi></td>
+                <td><div class="admin-row-actions">
+                  <button type="button" class="icon-button" [disabled]="opening()" (click)="open('view', item)"
+                    [attr.aria-label]="lang.text('عرض ') + item.username" [title]="lang.text('عرض الحساب')"><lucide-icon [img]="icons.Eye" [size]="17" /></button>
+                  @if (fixedKind === 'Merchant') {
+                    <button type="button" class="button secondary compact" [disabled]="opening()" (click)="open('edit', item)"
+                      [attr.aria-label]="lang.text('تعديل بيانات ومجالات التاجر ') + (item.name || item.username)">
+                      <lucide-icon [img]="icons.Pencil" [size]="16" /> {{ lang.text('تعديل التاجر ومجالاته') }}
+                    </button>
+                  } @else {
+                    <button type="button" class="icon-button" [disabled]="opening()" (click)="open('edit', item)"
+                      [attr.aria-label]="lang.text('تعديل ') + item.username" [title]="lang.text('تعديل الحساب')"><lucide-icon [img]="icons.Pencil" [size]="17" /></button>
+                  }
+                  @if (!fixedKind) {
+                    <button type="button" class="icon-button" [disabled]="opening()" (click)="open('roles', item)"
+                      [attr.aria-label]="lang.text('أدوار ') + item.username" [title]="lang.text('تعديل الأدوار')"><lucide-icon [img]="icons.ShieldCheck" [size]="17" /></button>
+                  }
+                  @if (fixedKind === 'Merchant') {
+                    <button type="button" class="button secondary compact" [disabled]="opening()" (click)="startCreate(item.id)"
+                      [attr.aria-label]="lang.text('إضافة موظف للتاجر ') + (item.name || item.username)">
+                      <lucide-icon [img]="icons.UserRoundPlus" [size]="16" /> {{ lang.text('إضافة موظف') }}
+                    </button>
+                  }
+                  @if (item.id !== auth.session()?.id) {
+                    <button type="button" class="icon-button" [disabled]="opening()" (click)="open('delete', item)"
+                      [attr.aria-label]="lang.text('حذف ') + item.username" [title]="lang.text('حذف الحساب')"><lucide-icon [img]="icons.Trash2" [size]="17" /></button>
+                  }
+                </div></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="admin-pagination">
+        <span>{{ page.itemsCount }} {{ lang.text('حساب') }}</span>
+        <div class="admin-pagination-controls">
+          <button class="button secondary compact" type="button" [disabled]="page.pageIndex <= 1" (click)="load(page.pageIndex - 1)">{{ lang.text('السابق') }}</button>
+          <span>{{ page.pageIndex }} {{ lang.text('من') }} {{ page.pagesCount }}</span>
+          <button class="button secondary compact" type="button" [disabled]="page.pageIndex >= page.pagesCount" (click)="load(page.pageIndex + 1)">{{ lang.text('التالي') }}</button>
+        </div>
+      </footer>
+    } @else {
+      <p class="admin-empty">{{ lang.text(name() || (!fixedKind && role()) ? 'لا توجد حسابات تطابق البحث.' : (directory?.empty ?? 'لا توجد حسابات مضافة.')) }}</p>
+    }
+  }
+</section>
+
+@if (creating()) {
+  <wasalha-account-editor [initialKind]="creationKind()" [fixedKind]="!!fixedKind || initialMerchantId() !== null"
+    [initialMerchantId]="initialMerchantId()" (dismissed)="close()"
+    (saved)="saved(initialMerchantId() === null ? 'تم إنشاء الحساب.' : 'تمت إضافة الموظف للتاجر.', true)" />
+}
+
+@if (dialog(); as current) {
+  @if (current.mode === 'edit') {
+    <wasalha-account-editor [account]="current.record" [initialKind]="role()" [fixedKind]="!!fixedKind"
+      (dismissed)="close()" (saved)="saved('تم تعديل الحساب.')" />
+  } @else {
+    <wasalha-admin-dialog [title]="lang.text(current.mode === 'view' ? (directory?.details ?? 'بيانات الحساب') : current.mode === 'roles' ? 'أدوار الحساب' : 'حذف الحساب')"
+      [busy]="busy()" (dismissed)="close()">
+      <form (submit)="apply($event)">
+        @if (current.mode === 'view') {
+          <dl class="admin-detail-grid">
+            <div><dt>{{ lang.text('الاسم') }}</dt><dd>{{ current.record.name || '—' }}</dd></div>
+            <div><dt>{{ lang.text('اسم المستخدم') }}</dt><dd>{{ current.record.username }}</dd></div>
+            <div><dt>{{ lang.text('الهاتف') }}</dt><dd><bdi>{{ current.record.phoneNumber || '—' }}</bdi></dd></div>
+            <div><dt>{{ lang.text('البريد الإلكتروني') }}</dt><dd>{{ current.record.email || '—' }}</dd></div>
+            @if (!fixedKind) {
+              <div><dt>{{ lang.text('الأدوار') }}</dt><dd class="admin-badges">
+                @for (entry of current.record.roles; track entry.id) { <span class="admin-badge">{{ lang.text(roleName(entry.name)) }}</span> }
+                @empty { {{ lang.text('بلا دور') }} }
+              </dd></div>
+            }
+            @for (profile of current.details; track profile.kind) {
+              @let entry = profile.data;
+              @if (profile.kind === 'Merchant') {
+                <div><dt>{{ lang.text('مجالات النشاط') }}</dt><dd>{{ entry.businessFieldIds?.length ?? 0 }}</dd></div>
+                <div><dt>{{ lang.text('محاولات التوصيل المجانية') }}</dt><dd>{{ entry.freeDeliveryRetries ?? 0 }}</dd></div>
+                <div><dt>{{ lang.text('محاولات الإرجاع المجانية') }}</dt><dd>{{ entry.freeReturnRetries ?? 0 }}</dd></div>
+              } @else if (profile.kind === 'Employee') {
+                <div><dt>{{ lang.text('التاجر') }}</dt><dd>{{ entry.merchantName || '—' }}</dd></div>
+                <div><dt>{{ lang.text('الأنشطة المسندة') }}</dt><dd class="admin-badges">
+                  @for (branch of entry.businessAssignments; track branch.businessId) {
+                    <span class="admin-badge">{{ branch.businessName || (lang.text('نشاط ') + branch.businessId) }}</span>
+                  } @empty { — }
+                </dd></div>
+              } @else {
+                <div><dt>{{ lang.text('المركبة') }}</dt><dd>{{ entry.vehicleBrand }} {{ entry.vehicleModel }} {{ entry.vehiclePlateNumber || '—' }}</dd></div>
+                <div><dt>{{ lang.text('مناطق التغطية') }}</dt><dd>{{ entry.areaIds?.length ?? 0 }}</dd></div>
+                <div><dt>{{ lang.text('العمولة') }}</dt><dd>{{ lang.text(deliveryPay(entry)) }}</dd></div>
+                <div><dt>{{ lang.text('هاتف بديل') }}</dt><dd><bdi>{{ entry.phone2 || '—' }}</bdi></dd></div>
+              }
+            }
+          </dl>
+        } @else if (current.mode === 'roles') {
+          <fieldset class="admin-checklist">
+            <legend>{{ lang.text('الأدوار المسندة إلى') }} {{ current.record.name || current.record.username }}</legend>
+            <div>
+              @for (entry of current.availableRoles; track entry.id) {
+                <label><input type="checkbox" [checked]="selectedRoles().includes(entry.id)"
+                  [disabled]="entry.name === 'Admin' && current.record.id === auth.session()?.id"
+                  (change)="toggleRole(entry.id, $any($event.target).checked)" /> {{ lang.text(roleName(entry.name)) }}</label>
+              } @empty { <p class="admin-subtle">{{ lang.text('لا توجد أدوار متاحة.') }}</p> }
+            </div>
+          </fieldset>
+        } @else {
+          <p>{{ lang.text('هل تريد حذف حساب «') }}{{ current.record.name || current.record.username }}{{ lang.text('»؟') }}</p>
+        }
+        @if (error()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+        <div class="admin-dialog-actions">
+          <button class="button secondary" type="button" [disabled]="busy()" (click)="close()">{{ lang.text(current.mode === 'view' ? 'إغلاق' : 'إلغاء') }}</button>
+          @if (current.mode !== 'view') {
+            <button type="submit" class="button" [class.danger]="current.mode === 'delete'" [class.primary]="current.mode === 'roles'"
+              [disabled]="busy() || (current.mode === 'roles' && !current.availableRoles?.length)">
+              {{ lang.text(busy() ? 'جارٍ الحفظ…' : current.mode === 'roles' ? 'حفظ الأدوار' : 'تأكيد الحذف') }}
+            </button>
+          }
+        </div>
+      </form>
+    </wasalha-admin-dialog>
+  }
+}

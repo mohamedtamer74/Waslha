@@ -1,0 +1,83 @@
+<header class="admin-heading">
+  <div><h1>{{ lang.text('متابعة الطلبات') }}</h1><p>{{ lang.text('راجع حالة الطلبات والمندوبين المسندين وسجل المحاولات.') }}</p></div>
+</header>
+<section class="admin-panel" [attr.aria-label]="lang.text('متابعة الطلبات')">
+  <form class="admin-toolbar" (submit)="filter($event, search.value, statusFilter)">
+    <label class="admin-search">{{ lang.text('البحث') }}<input #search type="search" [placeholder]="lang.text('رقم الطلب، العميل، النشاط أو المنطقة')" /></label>
+    <label class="admin-filter">{{ lang.text('الحالة') }}
+      <wasalha-select fieldId="tracking-status" placeholder="كل الحالات" [options]="statusOptions" [(ngModel)]="statusFilter" [ngModelOptions]="{standalone: true}" />
+    </label>
+    <button class="button secondary" type="submit">{{ lang.text('بحث') }}</button>
+  </form>
+  @let page = rows();
+  @if (loading()) { <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل الطلبات…') }}</p> }
+  @else if (error()) {
+    <div class="admin-empty"><p role="alert">{{ lang.text(error()) }}</p>
+      <button class="button secondary compact" type="button" (click)="load(page?.pageIndex ?? 1)">{{ lang.text('إعادة المحاولة') }}</button></div>
+  } @else if (page) {
+    @if (page.data.length) {
+      <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول متابعة الطلبات')">
+        <table class="admin-table">
+          <thead><tr><th scope="col">{{ lang.text('الطلب') }}</th><th scope="col">{{ lang.text('العميل') }}</th><th scope="col">{{ lang.text('المنطقة') }}</th><th scope="col">{{ lang.text('المندوب') }}</th>
+            <th scope="col">{{ lang.text('الحالة') }}</th><th scope="col">{{ lang.text('الموعد') }}</th><th scope="col">{{ lang.text('السجل') }}</th></tr></thead>
+          <tbody>@for (row of page.data; track row.id) {
+            <tr><td>#{{ row.id }}<div class="admin-subtle">{{ row.businessName }}</div></td><td>{{ row.customerName }}</td>
+              <td>{{ row.areaName }}</td><td>{{ row.deliveryName || lang.text('غير مسند') }}</td>
+              <td><span class="admin-badge">{{ lang.text(statuses[row.deliveryStatus]) || '—' }}</span></td>
+              <td><bdi>{{ row.scheduledDeliveryDate | date:'dd/MM/yyyy HH:mm' }}</bdi></td>
+              <td><button type="button" class="button secondary compact" (click)="open(row)">{{ lang.text('فتح السجل') }}</button></td></tr>
+          }</tbody>
+        </table>
+      </div>
+    } @else { <p class="admin-empty">{{ lang.text('مفيش طلبات مطابقة.') }}</p> }
+    @if (page.pagesCount > 1 || page.pageIndex > 1) {
+      <div class="admin-pagination"><button class="button secondary compact" type="button" [disabled]="page.pageIndex <= 1"
+        (click)="load(page.pageIndex - 1)">{{ lang.text('السابق') }}</button><span>{{ page.pageIndex }} {{ lang.text('من') }} {{ page.pagesCount }}</span>
+        <button class="button secondary compact" type="button" [disabled]="page.pageIndex >= page.pagesCount"
+          (click)="load(page.pageIndex + 1)">{{ lang.text('التالي') }}</button></div>
+    }
+  }
+</section>
+@if (order(); as row) {
+  <wasalha-admin-dialog [title]="lang.text('سجل الطلب #') + row.id" [busy]="transferSaving()" (dismissed)="close()">
+    <p>{{ row.customerName }} · {{ lang.text(statuses[row.deliveryStatus]) }}</p>
+    @if (detailLoading()) { <p role="status">{{ lang.text('جارٍ تحميل سجل الطلب…') }}</p> }
+    @else if (detailError()) { <p role="alert">{{ lang.text(detailError()) }}</p>
+      <button class="button secondary compact" type="button" (click)="open(row)">{{ lang.text('إعادة التحميل') }}</button>
+    }
+    @if (transferredOrderId(); as id) { <p role="status">{{ lang.text('تم نقل الطلب #') }}{{ id }}.</p> }
+    @if (tracking(); as data) {
+      @if (data.order.deliveryStatus === 1 || data.order.deliveryStatus === 2) {
+        @if (!transferOpen()) {
+          <button type="button" class="button secondary compact" (click)="startTransfer(row.id)">{{ lang.text('نقل الطلب') }}</button>
+        } @else {
+          @if (transferLoading()) { <p role="status">{{ lang.text('جارٍ تحميل المندوبين…') }}</p> }
+          @if (transferError()) { <p role="alert">{{ lang.text(transferError()) }}</p> }
+          @if (transferOptions(); as options) {
+            @if (options.couriers.length) {
+              <form (submit)="submitTransfer($event, row.id, transferTarget, reason.value, handoff.checked)">
+                <p>{{ lang.text('المندوب الحالي') }} {{ options.deliveryName }}</p>
+                <label>{{ lang.text('المندوب البديل') }}
+                  <wasalha-select fieldId="transfer-courier" placeholder="اختر مندوبًا" [options]="courierOptions()" [(ngModel)]="transferTarget" [ngModelOptions]="{standalone: true}" />
+                </label>
+                <label>{{ lang.text('سبب النقل') }} <textarea #reason required maxlength="500" rows="2"></textarea></label>
+                <label [hidden]="options.deliveryStatus !== 2">
+                  <input #handoff type="checkbox" [required]="options.deliveryStatus === 2">
+                  {{ lang.text('أؤكد إن الشحنة اتسلّمت فعليًا للمندوب الجديد') }}
+                </label>
+                <button type="submit" class="button primary" [disabled]="transferSaving()">
+                  {{ transferSaving() ? lang.text('جارٍ النقل…') : lang.text('تأكيد النقل') }}
+                </button>
+              </form>
+            } @else { <p>{{ lang.text('مفيش مندوب بديل يغطي منطقة الطلب.') }}</p> }
+          } @else if (transferError()) {
+            <button type="button" class="button secondary compact" (click)="startTransfer(row.id)">{{ lang.text('تحديث المندوبين') }}</button>
+          }
+          <button type="button" class="button secondary compact" [disabled]="transferSaving()"
+            (click)="transferOpen.set(false)">{{ lang.text('إلغاء النقل') }}</button>
+        }
+      }
+      <wasalha-order-tracking [tracking]="data" />
+    }
+  </wasalha-admin-dialog>
+}

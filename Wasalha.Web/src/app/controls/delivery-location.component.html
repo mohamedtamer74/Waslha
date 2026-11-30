@@ -1,0 +1,47 @@
+<div class="delivery-point-picker">
+  @if (!open()) {
+    <div class="delivery-point-trigger-row">
+      @if (point()) {
+        <span class="delivery-point-confirmed" role="status"><lucide-icon [img]="icons.CircleCheck" [size]="17" /> {{ lang.text('تم تحديد نقطة التوصيل') }}</span>
+      }
+      <button #trigger type="button" class="button secondary compact" (click)="openPicker()" [disabled]="disabled()">
+        <lucide-icon [img]="icons.MapPin" [size]="16" /> {{ point() ? lang.text('تغيير نقطة التوصيل') : lang.text('تحديد موقع على الخريطة') }}
+      </button>
+    </div>
+  } @else {
+    <div class="delivery-point-toolbar">
+      <button type="button" class="button secondary compact" (click)="locate()" [disabled]="disabled() || locating() || !ready()">
+        <lucide-icon [img]="icons.LocateFixed" [size]="16" /> {{ locating() ? lang.text('جارٍ تحديد الموقع…') : lang.text('استخدم موقعي') }}
+      </button>
+      <button type="button" class="button text compact" (click)="pickCenter()" [disabled]="disabled() || !mapHasTiles()">
+        <lucide-icon [img]="icons.Crosshair" [size]="16" /> {{ lang.text('تثبيت الدبوس في المنتصف') }}
+      </button>
+    </div>
+    <p class="delivery-point-note" id="delivery-map-instructions">{{ lang.text('اضغط على مكان التوصيل أو حرّك الدبوس فوقه.') }}</p>
+    <div class="delivery-point-map-frame">
+      <div #canvas class="delivery-point-map" tabindex="0" role="region" [attr.aria-label]="lang.text('خريطة نقطة التوصيل')"
+        aria-describedby="delivery-map-instructions" dir="ltr"></div>
+      <span class="delivery-point-reticle" aria-hidden="true"></span>
+      @if (!ready() && !mapError()) { <p class="delivery-map-status" role="status">{{ lang.text('جارٍ فتح الخريطة…') }}</p> }
+    </div>
+    @if (mapError()) {
+      <div class="delivery-point-error" role="alert">
+        <span>{{ lang.text(mapError()) }}</span>
+        <button type="button" class="button text compact" (click)="loadMap()">{{ lang.text('إعادة المحاولة') }}</button>
+      </div>
+    }
+    @if (tileWarning() && !mapError()) {
+      <div class="delivery-point-error" role="status">
+        <span>{{ lang.text('خلفية الخريطة مش متاحة مؤقتًا. تقدر تستخدم موقع جهازك لو أنت في مكان التوصيل.') }}</span>
+        <button type="button" class="button text compact" (click)="retryTiles()">{{ lang.text('إعادة تحميل الخريطة') }}</button>
+      </div>
+    }
+    @if (locationError()) { <p class="delivery-point-note" role="alert">{{ lang.text(locationError()) }}</p> }
+    <div class="delivery-point-toolbar delivery-point-actions">
+      <button type="button" class="button primary compact" (click)="confirm()" [disabled]="disabled() || !draft()">
+        <lucide-icon [img]="icons.CircleCheck" [size]="16" /> {{ lang.text('تأكيد نقطة التوصيل') }}
+      </button>
+      <button type="button" class="button text compact" (click)="close()">{{ lang.text('إلغاء') }}</button>
+    </div>
+  }
+</div>

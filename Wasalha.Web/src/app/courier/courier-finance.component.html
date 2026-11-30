@@ -1,0 +1,51 @@
+<header class="admin-heading">
+  <h1>{{ lang.text('أرباحي والتحصيل') }}</h1>
+  <button type="button" class="button secondary" [disabled]="loading()" (click)="load()">{{ lang.text('تحديث الأرقام') }}</button>
+</header>
+
+<section class="admin-panel finance-period" [attr.aria-label]="lang.text('فترة التقرير المالي')">
+  <wasalha-courier-period [period]="period()" [loading]="loading()" (applied)="changePeriod($event)" />
+  @if (period(); as range) {
+    <p>{{ lang.text('الحركات من') }} <bdi>{{ range.from }}</bdi> {{ lang.text('إلى') }} <bdi>{{ range.to }}</bdi> {{ lang.text('حسب تاريخ تسجيلها. الأرقام المعلّقة حسب حالتها دلوقتي.') }}</p>
+    <button type="button" class="button secondary compact" [disabled]="loading()" (click)="changePeriod(null)">
+      {{ lang.text('عرض الإجماليات') }}
+    </button>
+  }
+</section>
+
+@if (loading()) { <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل الأرقام…') }}</p> }
+@if (error()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+@if (summary(); as data) {
+  <section class="finance-section" aria-labelledby="courier-earnings">
+    <h2 id="courier-earnings">{{ lang.text('الأرباح والمستحقات') }}</h2>
+    <dl class="finance-grid">
+      @for (card of earnings; track card.key) {
+        @if (card.key !== 'walletBalance' || !period()) {
+        <div class="admin-panel finance-card">
+          <dt>{{ lang.text(card.label) }}</dt>
+          <dd class="amount">
+            @if (data[card.key] !== null) { <bdi>{{ data[card.key] | number:'1.2-2' }}</bdi> {{ lang.text('ج.م.') }} }
+            @else { {{ lang.text('مفيش محفظة') }} }
+          </dd>
+          @if (card.key === 'walletBalance' && data.walletDirection !== null) {
+            <dd>{{ lang.text(balanceLabel(data.walletDirection)) }}</dd>
+          }
+          <dd class="admin-subtle">{{ lang.text(card.detail) }}</dd>
+        </div>
+        }
+      }
+    </dl>
+  </section>
+  <section class="finance-section" aria-labelledby="courier-cash">
+    <h2 id="courier-cash">{{ lang.text('التحصيل والتسليم') }}</h2>
+    <dl class="finance-grid">
+      @for (card of cashCards(); track card.key) {
+        <div class="admin-panel finance-card">
+          <dt>{{ lang.text(card.label) }}</dt>
+          <dd class="amount"><bdi>{{ data[card.key] | number:'1.2-2' }}</bdi> {{ lang.text('ج.م.') }}</dd>
+          <dd class="admin-subtle">{{ lang.text(card.detail) }}</dd>
+        </div>
+      }
+    </dl>
+  </section>
+}

@@ -1,0 +1,77 @@
+<header class="admin-heading"><h1>{{ lang.text('التقارير المالية') }}</h1></header>
+<form class="admin-panel report-filters" (ngSubmit)="apply()">
+  <div class="admin-form-grid">
+    <label>{{ lang.text('نوع التقرير') }}
+      <wasalha-select fieldId="accounting-kind" placeholder="نوع التقرير" [options]="kindOptions" name="kind"
+        [ngModel]="kind()" (ngModelChange)="changeKind($any($event))" />
+    </label>
+    @if (kind()) {
+      <label>{{ lang.text('نوع الحساب') }}
+        <wasalha-select fieldId="accounting-role" placeholder="نوع الحساب" [options]="roleOptions" name="role"
+          [ngModel]="role()" (ngModelChange)="changeRole($any($event))" />
+      </label>
+    }
+    <label>{{ kind() ? lang.text('الحساب') : lang.text('المندوب') }}
+      <wasalha-select fieldId="accounting-account" [placeholder]="kind() ? 'الحساب' : 'المندوب'" [options]="accountOptions()" name="account" [(ngModel)]="accountId" />
+    </label>
+    <label>{{ kind() ? lang.text('اتجاه التسوية') : lang.text('حالة التحصيل') }}
+      <wasalha-select fieldId="accounting-status" placeholder="الكل" [options]="statusOptions()" name="status" [(ngModel)]="status" />
+    </label>
+    <label>{{ lang.text('من تاريخ') }}<wasalha-date fieldId="accounting-from" [min]="null" name="from" [(ngModel)]="from" /></label>
+    <label>{{ lang.text('إلى تاريخ') }}<wasalha-date fieldId="accounting-to" [min]="null" name="to" [(ngModel)]="to" /></label>
+  </div>
+  <button class="button primary compact" type="submit" [disabled]="loading()">{{ lang.text('عرض التقرير') }}</button>
+  @if (accountError()) {
+    <p role="alert">{{ lang.text(accountError()) }}</p>
+    <button class="button secondary compact" type="button" (click)="loadAccounts()">{{ lang.text('إعادة تحميل الحسابات') }}</button>
+  }
+</form>
+
+@let data = report();
+@let filters = applied();
+@if (loading()) { <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل التقرير…') }}</p> }
+@else if (error()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+@else if (data && filters) {
+  @let labels = filters.isSettlement ? settlementLabels : cashLabels;
+  <section class="admin-panel" [attr.aria-label]="lang.text('نتائج التقرير المالي')">
+    <div class="admin-toolbar">
+      <div>
+        <strong>{{ lang.text('الحركات المطابقة') }} {{ data.itemsCount }}</strong>
+        <p class="admin-subtle">
+          {{ filters.isSettlement ? lang.text('الفترة حسب تاريخ تسجيل التسوية.') : lang.text('الفترة حسب تاريخ التحصيل، والحالة حسب آخر تأكيد.') }}
+        </p>
+        <div class="report-totals" [attr.aria-label]="lang.text('إجماليات الفترة والحساب')">
+          @for (total of data.totals; track total.status) {
+            <span class="admin-badge">{{ lang.text(labels[total.status]) }}
+              <bdi>{{ total.amount | number:'1.2-2' }} {{ lang.text('ج.م') }}</bdi> · {{ total.count }} {{ lang.text('حركة') }}
+            </span>
+          }
+        </div>
+      </div>
+    </div>
+    @if (data.data.length) {
+      <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول التقرير المالي')">
+        <table class="admin-table">
+          <thead><tr><th scope="col">{{ lang.text('المرجع') }}</th><th scope="col">{{ lang.text('الحساب') }}</th><th scope="col">{{ lang.text('المبلغ') }}</th>
+            <th scope="col">{{ filters.isSettlement ? lang.text('الاتجاه') : lang.text('الحالة') }}</th><th scope="col">{{ lang.text('تاريخ التسجيل') }}</th></tr></thead>
+          <tbody>@for (row of data.data; track row.id) {
+            <tr><td>
+              @if (filters.isSettlement) { {{ lang.text('تسوية') }} <bdi>#{{ row.id }}</bdi> }
+              @else if (row.returnId) { {{ lang.text('مرتجع') }} <bdi>#{{ row.returnId }}</bdi> }
+              @else if (row.orderId) { {{ lang.text('طلب') }} <bdi>#{{ row.orderId }}</bdi> }
+              @else { {{ lang.text('تحصيل') }} <bdi>#{{ row.id }}</bdi> }
+            </td><td>{{ row.accountName }}</td><td><bdi>{{ row.amount | number:'1.2-2' }} {{ lang.text('ج.م') }}</bdi></td>
+              <td>{{ lang.text(labels[row.status]) }}</td><td><bdi>{{ row.recordedAt | date:'dd/MM/yyyy HH:mm' }}</bdi></td></tr>
+          }</tbody>
+        </table>
+      </div>
+    } @else { <p class="admin-empty">{{ lang.text('مفيش حركات مطابقة للفلاتر.') }}</p> }
+    @if (data.pagesCount > 1) {
+      <div class="admin-pagination">
+        <button class="button secondary compact" type="button" [disabled]="data.pageIndex <= 1" (click)="load(data.pageIndex - 1)">{{ lang.text('السابق') }}</button>
+        <span>{{ data.pageIndex }} {{ lang.text('من') }} {{ data.pagesCount }}</span>
+        <button class="button secondary compact" type="button" [disabled]="data.pageIndex >= data.pagesCount" (click)="load(data.pageIndex + 1)">{{ lang.text('التالي') }}</button>
+      </div>
+    }
+  </section>
+}

@@ -1,0 +1,159 @@
+<div class="frame">
+  <header class="topbar">
+    <div class="top-inner">
+      <div class="brand" [attr.aria-label]="lang.text('وصلها')">
+        <span class="brand-icon"><lucide-icon [img]="icons.Box" [size]="21" /></span>
+        <span>{{ lang.text('وصلها') }}<span class="brand-period">.</span></span>
+      </div>
+      <div class="top-actions">
+        <wasalha-theme-switch />
+        <wasalha-language-switch />
+        <button type="button" class="button text compact sign-out"
+          [disabled]="signingOut() || dutyBusy() || offerBusy()" (click)="signOut()">
+          <lucide-icon [img]="icons.LogOut" [size]="17" /> {{ lang.text('تسجيل الخروج') }}
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page courier-page" id="main">
+    <header class="page-heading">
+      <span class="feature-icon"><lucide-icon [img]="icons.Truck" [size]="23" /></span>
+      <div>
+        <h1>{{ lang.text('التوصيل') }}</h1>
+        <p>{{ lang.text('شارك موقعك واستقبل طلبات التوصيل.') }}</p>
+      </div>
+    </header>
+
+    <div class="courier-layout">
+      <section class="panel" aria-labelledby="duty-title">
+        <div class="panel-heading">
+          <lucide-icon [img]="icons.LocateFixed" [size]="19" />
+          <h2 id="duty-title">{{ lang.text('حالة الاستقبال') }}</h2>
+        </div>
+        <p class="duty-status" role="status" [class.active]="sharing() && !dutyError()">
+          <span aria-hidden="true"></span>{{ lang.text(dutyStatus()) }}
+        </p>
+        @if (sharing() && lastPositionUpdate()) {
+          <p class="field-note">{{ lang.text('آخر تحديث للموقع') }} <bdi>{{ lastPositionUpdate() }}</bdi></p>
+        }
+        @if (!sharing()) {
+          <p class="field-note">{{ lang.text('موقعك بيتحدّث من الجهاز طول ما الاستقبال شغّال والصفحة مفتوحة.') }}</p>
+        }
+        @if (dutyError()) { <p class="message" role="alert">{{ lang.text(dutyError()) }}</p> }
+        <div class="actions duty-actions">
+          @if (state(); as currentState) {
+            @if (!sharing()) {
+              <button type="button" class="button primary" [disabled]="dutyBusy() || signingOut()" (click)="startDuty()">
+                {{ dutyBusy() ? lang.text('جارٍ تحديث الحالة…') : currentState.available ? lang.text('استئناف مشاركة الموقع') : lang.text('بدء استقبال الطلبات') }}
+              </button>
+            }
+            @if (sharing() || currentState.available) {
+              <button type="button" class="button secondary" [disabled]="dutyBusy() || signingOut()" (click)="endDuty()">
+                {{ lang.text('إيقاف الاستقبال') }}
+              </button>
+            }
+          } @else if (dutyError()) {
+            <button type="button" class="button secondary" [disabled]="dutyBusy() || signingOut()" (click)="loadState()">
+              {{ lang.text('إعادة المحاولة') }}
+            </button>
+          }
+        </div>
+      </section>
+
+      <section class="panel inbox" aria-labelledby="inbox-title">
+        <div class="panel-heading">
+          <lucide-icon [img]="icons.Box" [size]="19" />
+          <h2 id="inbox-title">{{ lang.text('الطلبات') }}</h2>
+        </div>
+        @if (notice()) { <p class="message" role="status">{{ lang.text(notice()) }}</p> }
+        @if (actionError()) { <p class="message" role="alert">{{ lang.text(actionError()) }}</p> }
+        @if (inboxError()) {
+          <div class="notice" role="alert">
+            <p>{{ lang.text(inboxError()) }}</p>
+            <button type="button" class="button text compact" [disabled]="offerBusy() || signingOut()" (click)="refreshInbox()">
+              {{ lang.text('إعادة تحميل') }}
+            </button>
+          </div>
+        }
+
+        @if (job(); as activeJob) {
+          <article class="dispatch-card" [attr.aria-label]="lang.text('الطلب المقبول')">
+            <div class="dispatch-head">
+              <h3>{{ lang.text('طلب') }} <bdi>#{{ activeJob.orderId }}</bdi></h3>
+              <span class="dispatch-tag confirmed"><lucide-icon [img]="icons.Check" [size]="15" /> {{ lang.text('تم الإسناد') }}</span>
+            </div>
+            <dl class="job-details">
+              <div><dt>{{ lang.text('منطقة التسليم') }}</dt><dd>{{ activeJob.areaName }}</dd></div>
+              <div><dt>{{ lang.text('اسم المستلم') }}</dt><dd>{{ activeJob.customerName }}</dd></div>
+              @if (activeJob.deliveryAddress) {
+                <div class="span-two"><dt>{{ lang.text('العنوان') }}</dt><dd>{{ activeJob.deliveryAddress }}</dd></div>
+              }
+              @if (activeJob.cashAmount != null) {
+                <div><dt>{{ lang.text('المبلغ المطلوب تحصيله') }}</dt><dd><bdi>{{ formatCash(activeJob.cashAmount) }}</bdi></dd></div>
+              }
+            </dl>
+            <div class="actions">
+              @if (activeJob.pickupLatitude != null && activeJob.pickupLongitude != null) {
+                <a class="button secondary compact" target="_blank" rel="noopener noreferrer"
+                  [href]="directions(activeJob.pickupLatitude, activeJob.pickupLongitude)">
+                  <lucide-icon [img]="icons.Navigation" [size]="16" /> {{ lang.text('اتجاهات الاستلام') }}
+                </a>
+              }
+              @if (activeJob.deliveryLatitude != null && activeJob.deliveryLongitude != null) {
+                <a class="button secondary compact" target="_blank" rel="noopener noreferrer"
+                  [href]="directions(activeJob.deliveryLatitude, activeJob.deliveryLongitude)">
+                  <lucide-icon [img]="icons.MapPin" [size]="16" /> {{ lang.text('اتجاهات التسليم') }}
+                </a>
+              }
+              <a class="button secondary compact" [href]="phoneHref(activeJob.customerPhone)">
+                <lucide-icon [img]="icons.Phone" [size]="16" /> {{ lang.text('اتصال بالمستلم') }}
+              </a>
+            </div>
+            <div class="delivery-action">
+              @if (deliveryConfirmationId() === activeJob.orderId) {
+                <p>{{ lang.text('أكد إنك سلّمت الطلب وحصّلت المبلغ المطلوب من المستلم.') }}</p>
+                <div class="actions">
+                  <button type="button" class="button primary" [disabled]="offerBusy() || signingOut()"
+                    (click)="complete(activeJob.orderId)">{{ lang.text('تأكيد التوصيل') }}</button>
+                  <button type="button" class="button secondary" [disabled]="offerBusy()"
+                    (click)="deliveryConfirmationId.set(null)">{{ lang.text('إلغاء') }}</button>
+                </div>
+              } @else {
+                <button type="button" class="button primary" [disabled]="offerBusy() || signingOut()"
+                  (click)="showDeliveryConfirmation(activeJob.orderId)">{{ lang.text('تم التوصيل') }}</button>
+              }
+            </div>
+          </article>
+        } @else {
+          @if (offer(); as incoming) {
+            <article class="dispatch-card">
+              <div class="dispatch-head">
+                <h3>{{ lang.text('عرض طلب') }} <bdi>#{{ incoming.orderId }}</bdi></h3>
+                <span class="dispatch-tag">
+                  <lucide-icon [img]="icons.Clock3" [size]="15" />
+                  @if (secondsRemaining()) { {{ secondsRemaining() }} {{ lang.text('ثانية') }} } @else { {{ lang.text('انتهت المهلة') }} }
+                </span>
+              </div>
+              <p class="field-note">{{ lang.text('التسليم في') }} {{ incoming.areaName }}</p>
+              <div class="actions">
+                <button type="button" class="button primary" [disabled]="!secondsRemaining() || offerBusy() || signingOut()"
+                  (click)="respond(true)">
+                  <lucide-icon [img]="icons.Check" [size]="17" /> {{ lang.text('قبول الطلب') }}
+                </button>
+                <button type="button" class="button secondary" [disabled]="!secondsRemaining() || offerBusy() || signingOut()"
+                  (click)="respond(false)">
+                  <lucide-icon [img]="icons.X" [size]="17" /> {{ lang.text('رفض العرض') }}
+                </button>
+              </div>
+            </article>
+          } @else if (loadedInbox()) {
+            <p class="inbox-empty">{{ sharing() ? lang.text('في انتظار طلب جديد.') : lang.text('مفيش طلب معروض حاليًا.') }}</p>
+          } @else if (!inboxError()) {
+            <p class="inbox-empty" role="status">{{ lang.text('جارٍ تحميل الطلبات…') }}</p>
+          }
+        }
+      </section>
+    </div>
+  </main>
+</div>

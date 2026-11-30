@@ -1,0 +1,36 @@
+wasalha-delivery-location { display: block; min-width: 0; }
+.delivery-point-picker { display: grid; gap: 8px; min-width: 0; }
+.delivery-point-trigger-row, .delivery-point-toolbar, .delivery-point-error {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.delivery-point-confirmed { color: var(--fog); display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; }
+.delivery-point-confirmed lucide-icon { color: var(--signal); }
+.delivery-point-note, .delivery-point-error { font-size: .86rem; color: var(--fog); }
+.delivery-point-map-frame {
+  height: clamp(220px, 46vw, 320px); position: relative; isolation: isolate; min-width: 0;
+  background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 11px; overflow: hidden;
+}
+.delivery-point-map { height: 100%; width: 100%; background: var(--surface-3); }
+.delivery-point-map:focus-visible { outline: 2px solid var(--paper); outline-offset: -2px; }
+.delivery-point-map .leaflet-tile-pane { filter: brightness(.89) saturate(.81); }
+.delivery-point-map .leaflet-control-zoom a { color: var(--text); background: var(--surface-2); border-color: var(--line-strong); }
+.delivery-point-map .leaflet-control-zoom a:hover { background: var(--surface-3); }
+.delivery-point-map .leaflet-control-zoom a.leaflet-disabled { color: var(--text-faint); }
+.delivery-point-map .leaflet-control-attribution { background: #fcfcf4; color: #25252a; }
+.delivery-point-map .leaflet-control-attribution a { color: #11566c; }
+.delivery-point-marker {
+  border: 3px solid #fff; border-radius: 50%; background: #148c42; box-shadow: 0 0 0 3px #124d2e, 0 2px 9px #101111;
+}
+.delivery-point-reticle {
+  position: absolute; z-index: 500; inset-block-start: 50%; inset-inline-start: 50%;
+  transform: translate(50%, -50%); width: 13px; height: 13px; opacity: .7; pointer-events: none;
+}
+.delivery-point-reticle::before, .delivery-point-reticle::after {
+  content: ''; position: absolute; inset: 5px 0; background: #262827; box-shadow: 0 0 2px #fff;
+}
+.delivery-point-reticle::after { inset: 0 5px; }
+.delivery-map-status { position: absolute; z-index: 501; inset: 0; display: grid; place-items: center; color: var(--fog); }
+.delivery-point-actions { justify-content: flex-end; }
+@media (max-width: 400px) {
+  .delivery-point-toolbar:not(.delivery-point-actions) .button { min-height: 40px; white-space: normal; }
+}

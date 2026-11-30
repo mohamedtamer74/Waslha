@@ -1,0 +1,118 @@
+<header class="admin-heading">
+  <div><h1>{{ lang.text('المحافظ') }}</h1><p>{{ lang.text('راجع أرصدة الحسابات وكشف الحركات والتحصيلات.') }}</p></div>
+  <button class="button primary" type="button" (click)="begin('Add')">{{ lang.text('فتح محفظة') }}</button>
+</header>
+@if (success()) { <p class="admin-banner success" role="status">{{ lang.text(success()) }}</p> }
+@if (totals(); as values) {
+  <section class="wallet-summary" [attr.aria-label]="lang.text('ملخص الأرصدة والتحصيلات')">
+    <div class="admin-panel"><span class="admin-subtle">{{ lang.text('إجمالي الدائن') }}</span><strong>{{ values.totalCredit | number:'1.2-2' }} {{ lang.text('ج.م') }}</strong></div>
+    <div class="admin-panel"><span class="admin-subtle">{{ lang.text('إجمالي المدين') }}</span><strong>{{ values.totalDebit | number:'1.2-2' }} {{ lang.text('ج.م') }}</strong></div>
+  </section>
+} @else if (totalsError()) {
+  <p class="admin-subtle">{{ lang.text('تعذّر تحميل إجماليات الأرصدة والتحصيلات.') }}
+    <button class="button text compact" type="button" (click)="loadTotals()">{{ lang.text('إعادة التحميل') }}</button>
+  </p>
+}
+<section class="admin-panel">
+  <form class="admin-toolbar" (ngSubmit)="load()">
+    <label class="admin-search">{{ lang.text('صاحب المحفظة') }}<input type="search" name="search" [placeholder]="lang.text('ابحث بالاسم')" [(ngModel)]="search" /></label>
+    <button class="button secondary" [disabled]="loading()">{{ lang.text('بحث') }}</button>
+  </form>
+  @let page = wallets();
+  @if (loading()) { <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل المحافظ…') }}</p> }
+  @else if (error()) { <p class="admin-empty" role="alert">{{ lang.text(error()) }}</p> }
+  @else if (page) {
+    @if (page.data.length) {
+      <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول المحافظ')">
+        <table class="admin-table"><thead><tr><th>{{ lang.text('المحفظة') }}</th><th>{{ lang.text('صاحب الحساب') }}</th><th>{{ lang.text('الرصيد') }}</th><th>{{ lang.text('الإجراءات') }}</th></tr></thead>
+          <tbody>@for (row of page.data; track row.id) {
+            <tr><td>#{{ row.id }}</td><td>{{ row.userName || (lang.text('حساب ') + row.userId) }}</td>
+              <td><bdi>{{ row.balance | number:'1.2-2' }} {{ lang.text('ج.م') }}</bdi> · {{ lang.text(balanceLabel(row.balanceDirection)) }}</td>
+              <td><button class="button secondary compact" type="button" (click)="open(row)">{{ lang.text('كشف الحساب') }}</button></td></tr>
+          }</tbody>
+        </table>
+      </div>
+    } @else { <p class="admin-empty">{{ lang.text('مفيش محافظ مطابقة للبحث.') }}</p> }
+    @if (page.pagesCount > 1) { <ng-container [ngTemplateOutlet]="pagination" [ngTemplateOutletContext]="{page: page, details: false}" /> }
+  }
+</section>
+
+@let row = selected();
+@if (row || action()) {
+  <wasalha-admin-dialog [title]="action() ? lang.text(labels[action()!]) : lang.text('كشف محفظة ') + selected()?.userName"
+    [busy]="saving()" (dismissed)="close()">
+    @if (action(); as mode) {
+      <form #walletForm="ngForm" class="wallet-form" (ngSubmit)="save(mode)">
+        @if (mode === 'Add') {
+          <div class="admin-toolbar">
+            <label class="admin-search">{{ lang.text('البحث عن حساب') }}<input #candidateSearch type="search" [placeholder]="lang.text('الاسم أو اسم المستخدم')" /></label>
+            <button class="button secondary compact" type="button" [disabled]="detailLoading()" (click)="lookup(candidateSearch.value)">{{ lang.text('بحث') }}</button>
+          </div>
+          <label class="admin-control">{{ lang.text('صاحب المحفظة') }}
+            <wasalha-select fieldId="wallet-owner" [placeholder]="lang.text('اختر الحساب')" name="owner"
+              [options]="candidateOptions" [blocked]="detailLoading()" [(ngModel)]="candidateId" required />
+          </label>
+          @if (!detailLoading() && !editError() && !candidates().length) { <p class="admin-subtle">{{ lang.text('مفيش حساب متاح مطابق للبحث.') }}</p> }
+        }
+        <label class="admin-control">{{ mode === 'Add' ? lang.text('الرصيد الافتتاحي') : lang.text('المبلغ') }}
+          <input type="number" step="0.01" name="amount" [min]="mode === 'Add' ? 0 : 0.01" [(ngModel)]="amount" required />
+        </label>
+        @if (mode === 'Add' && amount) {
+          <label class="admin-control">{{ lang.text('حالة الرصيد الافتتاحي') }}
+            <wasalha-select fieldId="wallet-direction" [placeholder]="lang.text('دائن')" name="openingDirection"
+              [options]="directionOptions" [(ngModel)]="openingDirection" />
+          </label>
+        }
+        @if (mode !== 'Add') {
+          <label class="admin-control">{{ lang.text('سبب الحركة') }}<input name="note" maxlength="250" [(ngModel)]="note" required /></label>
+        }
+        @if (editError()) { <p class="admin-banner" role="alert">{{ lang.text(editError()) }}</p> }
+        <div class="admin-dialog-actions">
+          <button class="button secondary" type="button" [disabled]="saving()" (click)="selected() ? action.set(null) : close()">{{ lang.text('رجوع') }}</button>
+          <button class="button primary" [disabled]="saving() || walletForm.invalid || (mode !== 'Add' && !note.trim())">{{ lang.text('تأكيد') }} {{ lang.text(labels[mode]) }}</button>
+        </div>
+      </form>
+    } @else if (row) {
+      <p>{{ lang.text('الرصيد الحالي') }} <strong>{{ row.balance | number:'1.2-2' }} {{ lang.text('ج.م') }}</strong> · {{ lang.text(balanceLabel(row.balanceDirection)) }}</p>
+      <div class="wallet-actions admin-toolbar">
+        <button class="button primary compact" type="button" (click)="begin('Credit')">{{ lang.text('إضافة رصيد') }}</button>
+        <button class="button secondary compact" type="button" (click)="begin('Debit')">{{ lang.text('خصم رصيد') }}</button>
+        <button class="button text compact" type="button" [attr.aria-pressed]="detail()==='ledger'" (click)="loadDetails(1, 'ledger')">{{ lang.text('حركات المحفظة') }}</button>
+        <button class="button text compact" type="button" [attr.aria-pressed]="detail()==='cash'" (click)="loadDetails(1, 'cash')">{{ lang.text('سجل التحصيلات') }}</button>
+      </div>
+      @let ledgerPage = ledger();
+      @let cashPage = cash();
+      @if (detailLoading()) { <p class="admin-empty" role="status">{{ lang.text('جارٍ التحميل…') }}</p> }
+      @else if (detailError()) { <p role="alert">{{ lang.text(detailError()) }}</p>
+        <button class="button secondary compact" type="button" (click)="loadDetails(1)">{{ lang.text('إعادة المحاولة') }}</button>
+      } @else if (detail()==='ledger' && ledgerPage) {
+        <div class="admin-table-scroll"><table class="admin-table"><thead><tr><th>{{ lang.text('التاريخ') }}</th><th>{{ lang.text('الحركة') }}</th><th>{{ lang.text('المبلغ') }}</th><th>{{ lang.text('التسوية') }}</th></tr></thead>
+          <tbody>@for (entry of ledgerPage.data; track entry.id) {
+            <tr><td>{{ entry.transactionDate | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ entry.type === 0 ? lang.text('إضافة') : lang.text('خصم') }}<div class="admin-subtle">{{ entry.note }}</div></td>
+              <td>{{ entry.amount | number:'1.2-2' }} {{ lang.text('ج.م') }}</td>
+              <td>{{ entry.isSettlementAdjustment ? lang.text('قيد تسوية') : entry.isSettled ? lang.text('تمت') : lang.text('معلّقة') }}</td></tr>
+          } @empty { <tr><td colspan="4">{{ lang.text('مفيش حركات للمحفظة.') }}</td></tr> }</tbody>
+        </table></div>
+        @if (ledgerPage.pagesCount > 1) { <ng-container [ngTemplateOutlet]="pagination" [ngTemplateOutletContext]="{page: ledgerPage, details: true}" /> }
+      } @else if (cashPage) {
+        <div class="admin-table-scroll"><table class="admin-table"><thead><tr><th>{{ lang.text('التاريخ') }}</th><th>{{ lang.text('المرجع') }}</th><th>{{ lang.text('المبلغ') }}</th><th>{{ lang.text('التسوية') }}</th></tr></thead>
+          <tbody>@for (entry of cashPage.data; track entry.id) {
+            <tr><td>{{ entry.collectionDate | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ entry.returnOrderId ? lang.text('مرتجع') : lang.text('طلب') }} #{{ entry.returnOrderId ?? entry.orderId }}<div class="admin-subtle">{{ lang.text(cashKinds[entry.kind]) }}</div></td>
+              <td>{{ entry.amountCollected | number:'1.2-2' }} {{ lang.text('ج.م') }}</td><td>{{ entry.isSettled ? lang.text('تمت') : lang.text('معلّقة') }}</td></tr>
+          } @empty { <tr><td colspan="4">{{ lang.text('مفيش تحصيلات للحساب.') }}</td></tr> }</tbody>
+        </table></div>
+        @if (cashPage.pagesCount > 1) { <ng-container [ngTemplateOutlet]="pagination" [ngTemplateOutletContext]="{page: cashPage, details: true}" /> }
+      }
+    }
+  </wasalha-admin-dialog>
+}
+
+<ng-template #pagination let-page="page" let-details="details">
+  <div class="admin-pagination">
+    <button class="button secondary compact" type="button" [disabled]="page.pageIndex <= 1" (click)="details ? loadDetails(page.pageIndex - 1) : load(page.pageIndex - 1)">{{ lang.text('السابق') }}</button>
+    <span>{{ page.pageIndex }} {{ lang.text('من') }} {{ page.pagesCount }}</span>
+    <button class="button secondary compact" type="button" [disabled]="page.pageIndex >= page.pagesCount" (click)="details ? loadDetails(page.pageIndex + 1) : load(page.pageIndex + 1)">{{ lang.text('التالي') }}</button>
+  </div>
+</ng-template>

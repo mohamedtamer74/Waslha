@@ -1,0 +1,79 @@
+.courier-page {
+  max-inline-size: 980px;
+  padding-block: 40px 60px;
+}
+
+.courier-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 1.65fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.duty-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 500;
+}
+
+.duty-status > span {
+  width: 8px;
+  height: 8px;
+  background: var(--mist);
+  border-radius: 50%;
+  flex: none;
+}
+
+.duty-status.active > span {
+  background: var(--signal);
+}
+
+.duty-actions { margin-block-start: 16px; }
+.inbox .notice { align-items: center; justify-content: space-between; flex-wrap: wrap; }
+
+.dispatch-card {
+  display: grid;
+  gap: 10px;
+  padding: 15px;
+  margin-block-start: 14px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface-2);
+}
+
+.dispatch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dispatch-head h3 { margin: 0; font-size: 1.16rem; font-weight: 500; }
+.dispatch-tag { display: inline-flex; align-items: center; gap: 5px; color: var(--fog); font-size: .84rem; }
+.dispatch-tag.confirmed { color: var(--success); }
+.inbox-empty { padding-block: 18px 12px; color: var(--fog); text-align: center; }
+
+.job-details {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.job-details dt { color: var(--fog); font-size: .84rem; }
+.job-details dd { overflow-wrap: anywhere; }
+
+.delivery-action { margin-block-start: 3px; padding-block-start: 11px; border-block-start: 1px solid var(--line); }
+.delivery-action p { color: var(--fog); font-size: .9rem; margin-block-end: 8px; }
+
+@media (max-width: 680px) {
+  .courier-page { padding-block: 27px 43px; }
+  .courier-layout { grid-template-columns: minmax(0, 1fr); }
+  .dispatch-card { padding: 12px; }
+}
+
+@media (max-width: 390px) {
+  .dispatch-card .actions > * { flex: 1 1 auto; }
+  .sign-out { padding-inline: 8px; }
+}

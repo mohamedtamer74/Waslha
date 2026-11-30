@@ -1,0 +1,92 @@
+<header class="admin-heading"><h1>{{ lang.text('الحساب المالي') }}</h1></header>
+
+@let result = data();
+@if (result) {
+  <section class="admin-panel finance-block" [attr.aria-label]="lang.text('رصيد المحفظة')">
+    <h2>{{ lang.text('رصيد المحفظة الحالي') }}</h2>
+    @if (result.wallet; as wallet) {
+      <p class="wallet-amount"><bdi>{{ wallet.balance | number:'1.2-2' }} {{ lang.text('ج.م') }}</bdi>
+        · {{ lang.text(balanceLabel(wallet.balanceDirection)) }}</p>
+    } @else { <p>{{ lang.text('مفيش محفظة مسجّلة للحساب.') }}</p> }
+  </section>
+}
+
+<form class="admin-panel finance-block" (ngSubmit)="apply()">
+  <div class="admin-form-grid">
+    <label>{{ lang.text('نوع العرض') }}
+      <wasalha-select fieldId="finance-view" [placeholder]="lang.text('نوع العرض')" name="view"
+        [options]="viewOptions" [ngModel]="filters.view" (ngModelChange)="changeView($event)" />
+    </label>
+    @if (filters.view === 'Sales') {
+      <label>{{ lang.text('النشاط') }}
+        <wasalha-select fieldId="finance-business" [placeholder]="lang.text('كل الأنشطة')" name="business"
+          [options]="businessOptions()" [(ngModel)]="filters.businessId" />
+      </label>
+    }
+    <label>{{ lang.text('من تاريخ') }}<wasalha-date fieldId="merchant-finance-from" [min]="null" name="from" [(ngModel)]="filters.from" /></label>
+    <label>{{ lang.text('إلى تاريخ') }}<wasalha-date fieldId="merchant-finance-to" [min]="null" name="to" [(ngModel)]="filters.to" /></label>
+  </div>
+  <button type="submit" class="button primary compact" [disabled]="loading()">{{ lang.text('عرض النتائج') }}</button>
+  @if (filters.view === 'Sales' && businessError()) {
+    <p role="alert">{{ lang.text(businessError()) }}</p>
+    <button type="button" class="button secondary compact" (click)="loadBusinesses()">{{ lang.text('إعادة تحميل الأنشطة') }}</button>
+  }
+</form>
+
+@let criteria = applied();
+@if (loading()) { <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل الحساب المالي…') }}</p> }
+@else if (error()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+@else if (result && criteria) {
+  <section class="admin-panel" [attr.aria-label]="lang.text('نتائج الحساب المالي')">
+    <div class="admin-toolbar">
+      <div><strong>{{ lang.text(labels[criteria.view]) }} · {{ result.itemsCount }}</strong>
+        @if (criteria.view === 'Sales') {
+          <p class="admin-subtle">{{ lang.text('قيمة الطلبات المسلّمة حسب تاريخ إنشائها، قبل خصم المرتجعات.') }}</p>
+        }
+      </div>
+    </div>
+    @if (result.data.length) {
+      <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول الحساب المالي')">
+        <table class="admin-table">
+          <thead><tr>
+            @if (criteria.view === 'Sales') {
+              <th scope="col">{{ lang.text('النشاط') }}</th><th scope="col">{{ lang.text('الطلبات المسلّمة') }}</th><th scope="col">{{ lang.text('قيمة المبيعات') }}</th>
+            } @else {
+              <th scope="col">{{ lang.text('التاريخ') }}</th><th scope="col">{{ lang.text('المبلغ') }}</th><th scope="col">{{ lang.text('الاتجاه') }}</th><th scope="col">{{ lang.text('التفاصيل') }}</th>
+            }
+          </tr></thead>
+          <tbody>
+            @for (row of result.data; track row.id) {
+              @if (isSale(row)) {
+                <tr><td>{{ row.name }}</td><td>{{ row.ordersCount }}</td>
+                  <td><bdi>{{ row.amount | number:'1.2-2' }} {{ lang.text('ج.م') }}</bdi></td></tr>
+              } @else {
+                <tr><td><bdi>{{ row.recordedAt | date:'dd/MM/yyyy HH:mm' }}</bdi></td>
+                  <td><bdi>{{ row.amount | number:'1.2-2' }} {{ lang.text('ج.م') }}</bdi></td>
+                  <td>{{ lang.text(balanceLabel(row.direction)) }}</td>
+                  <td>
+                    @if (criteria.view === 'Settlements') {
+                      {{ lang.text('تسوية #') }}{{ row.id }} <div class="admin-subtle">{{ lang.text('من') }} {{ row.fromDate | date:'dd/MM/yyyy' }}
+                        {{ lang.text('إلى') }} {{ row.toDate | date:'dd/MM/yyyy' }}</div>
+                    } @else {
+                      {{ row.isSettlementAdjustment ? lang.text('قيد تسوية') : row.isSettled ? lang.text('مسوّاة') : lang.text('غير مسوّاة') }}
+                    }
+                    @if (row.note) { <div class="admin-subtle">{{ row.note }}</div> }
+                  </td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else { <p class="admin-empty">{{ lang.text('مفيش نتائج في الفترة المختارة.') }}</p> }
+    @if (result.pagesCount > 1) {
+      <div class="admin-pagination">
+        <button type="button" class="button secondary compact" [disabled]="result.pageIndex <= 1"
+          (click)="load(result.pageIndex - 1)">{{ lang.text('السابق') }}</button>
+        <span>{{ result.pageIndex }} {{ lang.text('من') }} {{ result.pagesCount }}</span>
+        <button type="button" class="button secondary compact" [disabled]="result.pageIndex >= result.pagesCount"
+          (click)="load(result.pageIndex + 1)">{{ lang.text('التالي') }}</button>
+      </div>
+    }
+  </section>
+}

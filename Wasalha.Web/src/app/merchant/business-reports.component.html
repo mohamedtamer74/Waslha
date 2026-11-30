@@ -1,0 +1,99 @@
+<header class="admin-heading"><h1>{{ lang.text('تقارير الطلبات والمرتجعات') }}</h1></header>
+
+<form class="admin-panel report-filters" (ngSubmit)="apply()">
+  <div class="admin-form-grid">
+    <label>{{ lang.text('نوع التقرير') }}
+      <wasalha-select fieldId="report-kind" [placeholder]="lang.text('نوع التقرير')" name="reportKind"
+        [options]="reportKindOptions" [ngModel]="filters.isReturn"
+        (ngModelChange)="filters.isReturn = $event; filters.status = null" />
+    </label>
+    @if (admin) {
+      <label>{{ lang.text('التاجر') }}
+        <wasalha-select fieldId="report-merchant" [placeholder]="lang.text('كل التجار')" name="merchant"
+          [options]="merchantOptions()" [ngModel]="filters.merchantId ?? null" (ngModelChange)="changeMerchant($event)" />
+      </label>
+      <label>{{ lang.text('المندوب المسند') }}
+        <wasalha-select fieldId="report-courier" [placeholder]="lang.text('كل المندوبين والطلبات غير المسندة')" name="courier"
+          [options]="courierOptions()" [ngModel]="filters.courierId ?? null" (ngModelChange)="filters.courierId = $event" />
+      </label>
+    }
+    <label>{{ lang.text('النشاط') }}
+      <wasalha-select fieldId="report-business" [placeholder]="lang.text('كل الأنشطة المتاحة')" name="business"
+        [options]="businessOptions()" [(ngModel)]="filters.businessId" />
+    </label>
+    <label>{{ lang.text('من تاريخ') }}<wasalha-date fieldId="business-from" [min]="null" name="from" [(ngModel)]="filters.from" /></label>
+    <label>{{ lang.text('إلى تاريخ') }}<wasalha-date fieldId="business-to" [min]="null" name="to" [(ngModel)]="filters.to" /></label>
+    <label>{{ lang.text('الحالة') }}
+      <wasalha-select fieldId="report-status" [placeholder]="lang.text('كل الحالات')" name="status"
+        [options]="statusOptions" [(ngModel)]="filters.status" />
+    </label>
+  </div>
+  <div class="report-actions">
+    <button class="button primary" type="submit" [disabled]="loading()">{{ lang.text('عرض التقرير') }}</button>
+    <span class="admin-subtle">{{ lang.text('الفترة حسب تاريخ إنشاء الطلب أو المرتجع.') }}</span>
+  </div>
+  @if (businessError()) {
+    <p role="alert">{{ lang.text(businessError()) }}</p>
+    <button class="button secondary compact" type="button" (click)="loadBusinesses()">{{ lang.text('إعادة تحميل الأنشطة') }}</button>
+  }
+  @if (accountError()) {
+    <p role="alert">{{ lang.text(accountError()) }}</p>
+    <button class="button secondary compact" type="button" (click)="loadAccounts()">{{ lang.text('إعادة تحميل الحسابات') }}</button>
+  }
+</form>
+
+@let report = result();
+@if (loading()) { <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل التقرير…') }}</p> }
+@else if (error()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+@else if (report) {
+  @if (applied(); as criteria) {
+    @let labels = criteria.isReturn ? returnStatuses : orderStatuses;
+    <section class="admin-panel" [attr.aria-label]="lang.text('نتائج التقرير')">
+      <div class="admin-toolbar">
+        <div>
+          <strong>{{ lang.text('النتائج المطابقة') }} {{ report.itemsCount }}</strong>
+          @if (report.statusCounts.length) {
+            <div class="report-summary" [attr.aria-label]="lang.text('توزيع الحالات في الفترة والنشاط')">
+              @for (group of report.statusCounts; track group.status) {
+                <span class="admin-badge">{{ lang.text(labels[group.status]) }} <strong>{{ group.count }}</strong></span>
+              }
+            </div>
+          }
+        </div>
+      </div>
+      @if (report.data.length) {
+        <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول نتائج التقرير')">
+          <table class="admin-table">
+            <thead><tr><th scope="col">{{ lang.text(criteria.isReturn ? 'المرتجع' : 'الطلب') }}</th>
+              <th scope="col">{{ lang.text('النشاط') }}</th><th scope="col">{{ lang.text('العميل') }}</th><th scope="col">{{ lang.text('الحالة') }}</th>
+              @if (admin) { <th scope="col">{{ lang.text('المندوب المسند') }}</th> }
+              <th scope="col">{{ lang.text('تاريخ الإنشاء') }}</th></tr></thead>
+            <tbody>
+              @for (row of report.data; track row.id) {
+                <tr><td><bdi>#{{ row.id }}</bdi>
+                  @if (row.returnType !== null) {
+                    <div class="admin-subtle">{{ lang.text(returnTypes[row.returnType]) }} · {{ lang.text('طلب') }} <bdi>#{{ row.orderId }}</bdi></div>
+                  }
+                </td><td>{{ row.businessName }}
+                  @if (admin && row.merchantName) { <div class="admin-subtle">{{ row.merchantName }}</div> }
+                </td><td>{{ row.customerName }}</td>
+                  <td>{{ lang.text(labels[row.status]) }}</td>
+                  @if (admin) { <td>{{ lang.text(row.courierName || 'غير مسند') }}</td> }
+                  <td><bdi>{{ row.createdAt | date:'dd/MM/yyyy HH:mm' }}</bdi></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else { <p class="admin-empty">{{ lang.text('مفيش نتائج مطابقة للفلاتر.') }}</p> }
+      @if (report.pagesCount > 1) {
+        <div class="admin-pagination">
+          <button class="button secondary compact" type="button" [disabled]="report.pageIndex <= 1"
+            (click)="load(report.pageIndex - 1)">{{ lang.text('السابق') }}</button>
+          <span>{{ report.pageIndex }} {{ lang.text('من') }} {{ report.pagesCount }}</span>
+          <button class="button secondary compact" type="button" [disabled]="report.pageIndex >= report.pagesCount"
+            (click)="load(report.pageIndex + 1)">{{ lang.text('التالي') }}</button>
+        </div>
+      }
+    </section>
+  }
+}

@@ -1,0 +1,76 @@
+<wasalha-admin-dialog [title]="initial() ? lang.text('تعديل نشاط تجاري') : lang.text('إضافة نشاط تجاري')"
+  [busy]="busy()" (dismissed)="dismissed.emit()">
+  @if (starting()) {
+    <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل الخيارات…') }}</p>
+  } @else if (loadError()) {
+    <p class="admin-banner" role="alert">{{ lang.text(loadError()) }}</p>
+    <button type="button" class="button secondary compact" (click)="loadChoices()">{{ lang.text('إعادة المحاولة') }}</button>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div class="admin-form-grid">
+        <label class="wide">{{ lang.text('اسم النشاط') }}
+          <input formControlName="name" maxlength="120" required />
+        </label>
+        @if (admin()) {
+          @if (initial(); as business) {
+            <p class="admin-subtle wide">{{ lang.text('صاحب النشاط') }} {{ business.merchantName || (lang.text('تاجر رقم') + ' ' + business.merchantId) }}</p>
+          } @else {
+            <label class="wide">{{ lang.text('التاجر صاحب النشاط') }}
+              <wasalha-select fieldId="business-merchant" [placeholder]="lang.text('اختر التاجر')"
+                [options]="merchantOptions()" formControlName="merchantId" />
+            </label>
+            @if (!merchants().length) {
+              <p class="admin-subtle wide">{{ lang.text('أضف حساب تاجر أولًا.') }}</p>
+            }
+          }
+        }
+        <label class="wide">{{ lang.text('مجال النشاط') }}
+          <wasalha-select fieldId="business-field" [placeholder]="lang.text('اختر مجال النشاط')"
+            [options]="businessFieldOptions()" formControlName="businessFieldId" />
+        </label>
+        @if (!fields().length) {
+          <p class="admin-subtle wide">{{ admin() ? lang.text('أضف مجال نشاط أولًا.') : lang.text('اطلب من الإدارة إسناد مجال لحسابك قبل إضافة نشاط.') }}</p>
+        }
+        <label>{{ lang.text('المحافظة') }}
+          <wasalha-select fieldId="business-governorate" [placeholder]="lang.text('اختر المحافظة')"
+            [options]="governorateOptions()" formControlName="governorateId" (selected)="changeGovernorate()" />
+        </label>
+        <label>{{ lang.text('المدينة') }}
+          <wasalha-select fieldId="business-city" [placeholder]="lang.text('اختر المدينة')"
+            [options]="cityOptions()" formControlName="cityId" (selected)="changeCity()"
+            [blocked]="!form.controls.governorateId.value || regionBusy()" />
+        </label>
+        <label class="wide">{{ lang.text('المنطقة') }}
+          <wasalha-select fieldId="business-area" [placeholder]="lang.text('اختر المنطقة')"
+            [options]="areaOptions()" formControlName="areaId"
+            [blocked]="!form.controls.cityId.value || regionBusy()" />
+        </label>
+        @if (regionBusy()) { <p class="admin-subtle wide" role="status">{{ lang.text('جارٍ تحميل المناطق…') }}</p> }
+        @if (regionError()) {
+          <div class="wide">
+            <p class="admin-banner" role="alert">{{ lang.text(regionError()) }}</p>
+            <button type="button" class="button secondary compact" (click)="loadRegion()">{{ lang.text('إعادة تحميل الموقع') }}</button>
+          </div>
+        }
+        <details>
+          <summary>{{ lang.text('الإحداثيات وروابط الوسائط') }} <small>{{ lang.text('اختياري') }}</small></summary>
+          <div class="admin-form-grid business-option-grid">
+            <label>{{ lang.text('خط العرض') }} <input type="number" step="any" inputmode="decimal" dir="ltr" formControlName="latitude" /></label>
+            <label>{{ lang.text('خط الطول') }} <input type="number" step="any" inputmode="decimal" dir="ltr" formControlName="longitude" /></label>
+            <label class="wide">{{ lang.text('روابط الوسائط') }} <small>{{ lang.text('رابط في كل سطر') }}</small>
+              <textarea formControlName="media" dir="ltr"></textarea>
+            </label>
+          </div>
+        </details>
+      </div>
+      @if (error()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+      <div class="admin-dialog-actions">
+        <button type="button" class="button secondary" [disabled]="busy()" (click)="dismissed.emit()">{{ lang.text('إلغاء') }}</button>
+        <button type="submit" class="button primary"
+          [disabled]="busy() || regionBusy() || !!regionError() || !fields().length">
+          {{ busy() ? lang.text('جارٍ الحفظ…') : initial() ? lang.text('حفظ التعديلات') : lang.text('حفظ النشاط') }}
+        </button>
+      </div>
+    </form>
+  }
+</wasalha-admin-dialog>

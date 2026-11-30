@@ -1,0 +1,135 @@
+<div class="page orders-page">
+  <header class="order-intro">
+    <div class="intro-copy">
+      <span class="intro-icon"><lucide-icon [img]="icons.Box" [size]="22" /></span>
+      <h1>{{ merchantOrder ? lang.text('إنشاء طلب') : lang.text('أدخل طلبك') }}</h1>
+      <p>{{ merchantOrder ? lang.text('اختر النشاط وسجّل بيانات العميل والتوصيل.') : lang.text('حدّد الطرد ووجهة التوصيل. رسوم التوصيل هتظهر فور اختيار المنطقة.') }}</p>
+    </div>
+    <img class="intro-art" src="parcel-order.webp" width="1260" height="420" alt="" />
+  </header>
+
+  @if (loading()) {
+    <p class="service-note" role="status">{{ lang.text('جارٍ تحميل مناطق التوصيل…') }}</p>
+  } @else if (previewReason()) {
+    <div class="service-note service-actions" role="status">
+      <div><strong>{{ lang.text('معاينة محلية') }}</strong><p>{{ lang.text(previewReason()) }}</p></div>
+      <button type="button" class="button secondary compact" (click)="load()">{{ lang.text('إعادة الاتصال') }}</button>
+    </div>
+  } @else if (loadError()) {
+    <div class="service-note service-actions"><p role="alert">{{ lang.text(loadError()) }}</p>
+      <div class="actions">
+        <button type="button" class="button secondary compact" (click)="load()">{{ lang.text('إعادة المحاولة') }}</button>
+        @if (!merchantOrder) { <a class="button text compact" routerLink="/" [queryParams]="{ preview: '1' }">{{ lang.text('تجربة النموذج') }}</a> }
+      </div>
+    </div>
+  } @else if (preview()) {
+    <div class="service-note" role="status"><strong>{{ lang.text('وضع التجربة') }}</strong><span>{{ lang.text('الطلب التجريبي يُعرض هنا فقط.') }}</span></div>
+  }
+
+  <form id="order-form" [formGroup]="form" novalidate (ngSubmit)="submit()" class="order-layout">
+    <div class="order-sections">
+      @if (merchantOrder) {
+        <section class="panel form-panel" aria-labelledby="business-title">
+          <div class="panel-heading"><span class="section-icon"><lucide-icon [img]="icons.Box" [size]="18" /></span><h2 id="business-title">{{ lang.text('النشاط والدفع') }}</h2></div>
+          <div class="field-grid">
+            <div class="field">
+              <label id="order-business-label" for="order-business">{{ lang.text('النشاط التجاري') }}</label>
+              <wasalha-select fieldId="order-business" [placeholder]="lang.text('اختر النشاط')" formControlName="businessId" [options]="businesses()"
+                [blocked]="loading() || !businesses().length" />
+            </div>
+            <div class="field">
+              <label id="order-payment-label" for="order-payment">{{ lang.text('طريقة الدفع') }}</label>
+              <wasalha-select fieldId="order-payment" [placeholder]="lang.text('اختر طريقة الدفع')" formControlName="paymentMethod" [options]="paymentMethods()"
+                [blocked]="loading() || !paymentMethods().length" />
+            </div>
+          </div>
+          @if (!loading() && !loadError() && !businesses().length) {
+            <p class="field-note">{{ employeeOrder ? lang.text('مفيش نشاط مسند لحسابك. اطلب من التاجر يسند لك نشاط.') : lang.text('أضف نشاطًا تجاريًا لتقدر تنشئ طلب.') }}</p>
+            <a class="button text compact" routerLink="/merchant/businesses">{{ lang.text('الأنشطة التجارية') }}</a>
+          }
+        </section>
+      }
+      <section class="panel form-panel" aria-labelledby="customer-title">
+        <div class="panel-heading"><span class="section-icon"><lucide-icon [img]="icons.UserRound" [size]="18" /></span><h2 id="customer-title">{{ lang.text('بيانات التواصل') }}</h2></div>
+        <div class="field-grid">
+          <div class="field"><label for="customer">{{ lang.text('الاسم') }}</label><input id="customer" formControlName="name" autocomplete="name" [placeholder]="lang.text('الاسم بالكامل')" /></div>
+          <div class="field"><label for="phone">{{ lang.text('رقم التليفون') }}</label><input id="phone" formControlName="phone" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" dir="ltr" /></div>
+        </div>
+      </section>
+
+      <section class="panel form-panel" aria-labelledby="destination-title">
+        <div class="panel-heading"><span class="section-icon"><lucide-icon [img]="icons.MapPin" [size]="18" /></span><h2 id="destination-title">{{ lang.text('وجهة التوصيل') }}</h2></div>
+        <div class="field-grid three destination-grid">
+          <div class="field"><label id="governorate-label" for="governorate">{{ lang.text('المحافظة') }}</label>
+            <wasalha-select fieldId="governorate" [placeholder]="lang.text('اختر المحافظة')" formControlName="governorate" [options]="governorates()"
+              [blocked]="loading() || !!loadError()" [invalid]="form.controls.governorate.touched && form.controls.governorate.invalid"
+              (selected)="changeGovernorate()" />
+          </div>
+          <div class="field"><label id="city-label" for="city">{{ lang.text('المدينة') }}</label>
+            <wasalha-select fieldId="city" [placeholder]="lang.text('اختر المدينة')" formControlName="city" [options]="cities()"
+              [blocked]="!form.controls.governorate.value || locationLoading()" [invalid]="form.controls.city.touched && form.controls.city.invalid"
+              (selected)="changeCity()" />
+          </div>
+          <div class="field"><label id="area-label" for="area">{{ lang.text('المنطقة') }}</label>
+            <wasalha-select fieldId="area" [placeholder]="lang.text('اختر المنطقة')" formControlName="areaId" [options]="areas()"
+              [blocked]="!form.controls.city.value || locationLoading()" [invalid]="form.controls.areaId.touched && form.controls.areaId.invalid" />
+          </div>
+        </div>
+        @if (locationLoading()) { <p class="field-note" role="status">{{ lang.text('جارٍ تحميل الاختيارات…') }}</p> }
+        <div class="field-grid schedule">
+          <div class="field"><label for="date">{{ lang.text('تاريخ التوصيل') }}</label><wasalha-date fieldId="date" formControlName="date" /></div>
+          <div class="field"><label for="time">{{ lang.text('وقت التوصيل') }} <small>{{ lang.text('بتوقيت القاهرة') }}</small></label>
+            <div class="time-field"><input id="time" type="time" formControlName="time" /></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel form-panel" aria-labelledby="items-title">
+        <div class="panel-heading split">
+          <span><span class="section-icon"><lucide-icon [img]="icons.ListChecks" [size]="18" /></span><h2 id="items-title">{{ lang.text('الطرود') }}</h2></span>
+          <button type="button" class="button secondary compact" [disabled]="items.length >= 25" (click)="addItem()"><lucide-icon [img]="icons.Plus" [size]="16" /> {{ lang.text('إضافة طرد') }}</button>
+        </div>
+        <div formArrayName="items" class="items">
+          @for (item of items.controls; track item; let i = $index) {
+            <div class="item-row" [formGroupName]="i">
+              <div class="field"><label [for]="'item-' + i">{{ lang.text('وصف الطرد') }}</label><input [id]="'item-' + i" formControlName="itemType" [placeholder]="lang.text('مثال: طرد ملابس')" /></div>
+              <div class="field"><label [for]="'quantity-' + i">{{ lang.text('الكمية') }}</label><input [id]="'quantity-' + i" type="number" min="1" step="1" formControlName="quantity" /></div>
+              <div class="field"><label [id]="'sensitivity-' + i + '-label'" [for]="'sensitivity-' + i">{{ lang.text('التعامل مع الطرد') }}</label>
+                <wasalha-select [fieldId]="'sensitivity-' + i" [placeholder]="lang.text('اختر الطريقة')" [options]="sensitivities" formControlName="sensitivity" />
+              </div>
+              @if (items.length > 1) {
+                <button type="button" class="icon-button remove" [attr.aria-label]="lang.text('حذف الطرد ') + (i + 1)" (click)="removeItem(i)"><lucide-icon [img]="icons.Trash2" [size]="17" /></button>
+              }
+            </div>
+          }
+        </div>
+        <div class="collection-row">
+          <label for="price">{{ merchantOrder ? lang.text('قيمة الطلب') : lang.text('مبلغ التحصيل عند التسليم') }} <small>{{ lang.text('اختياري') }}</small></label>
+          <div class="input-shell"><input id="price" type="number" min="0" step="0.01" formControlName="price" placeholder="0.00" /><span>{{ lang.text('ج.م') }}</span></div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="panel summary" aria-labelledby="summary-title">
+      <div class="panel-heading"><span class="section-icon"><lucide-icon [img]="icons.ReceiptText" [size]="19" /></span><h2 id="summary-title">{{ lang.text('ملخص الطلب') }}</h2></div>
+      @if (selectedArea; as area) {
+        <div class="summary-location"><lucide-icon [img]="icons.MapPin" [size]="16" /><span>{{ area.name }}</span></div>
+      }
+      <dl class="summary-lines">
+        <div><dt>{{ lang.text('عدد الطرود') }}</dt><dd>{{ itemCount }}</dd></div>
+        <div><dt>{{ merchantOrder ? lang.text('قيمة الطلب') : lang.text('مبلغ التحصيل') }}</dt><dd>{{ money(subtotal) }}</dd></div>
+        <div><dt>{{ lang.text('رسوم التوصيل') }}</dt><dd>{{ selectedArea ? money(selectedArea.deliveryPrice) : '—' }}</dd></div>
+      </dl>
+      <div class="summary-total"><span>{{ merchantOrder ? lang.text('التحصيل عند التسليم') : lang.text('الإجمالي عند التسليم') }}</span><strong>{{ cashDue !== null ? money(cashDue) : '—' }}</strong></div>
+      @if (!selectedArea) { <p class="field-note">{{ lang.text('اختر المنطقة لحساب رسوم التوصيل.') }}</p> }
+      @if (error()) { <p class="message" role="alert">{{ lang.text(error()) }}</p> }
+      @if (confirmation()) {
+        <div class="notice success" role="status"><lucide-icon [img]="icons.CircleCheck" [size]="19" /><span>{{ lang.text(confirmation()) }}</span></div>
+      } @else {
+        <button type="submit" class="button primary full" [disabled]="loading() || !!loadError() || sending() || locationLoading() || (merchantOrder && !businesses().length)">{{ sending() ? lang.text('جارٍ الإرسال…') : (preview() ? lang.text('إرسال طلب تجريبي') : lang.text('إرسال الطلب')) }}</button>
+      }
+      <button type="button" class="button text full" (click)="reset()" [disabled]="sending()"><lucide-icon [img]="icons.RotateCcw" [size]="15" /> {{ confirmation() ? lang.text('إنشاء طلب جديد') : lang.text('مسح البيانات') }}</button>
+      @if (!preview() && !merchantOrder) { <p class="summary-help">{{ lang.text('الطلب بيتراجع قبل إسناده لمندوب.') }}</p> }
+    </aside>
+  </form>
+</div>

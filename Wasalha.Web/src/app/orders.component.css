@@ -1,0 +1,63 @@
+.orders-page { max-width: 1120px; padding-top: 27px; }
+.order-intro { min-height: 211px; position: relative; isolation: isolate; overflow: hidden;
+  display: flex; align-items: center; border: 1px solid var(--line); border-radius: 24px;
+  background: var(--surface); padding: 24px 32px; margin-bottom: 20px; }
+.intro-copy { z-index: 1; max-width: min(100%, 480px); }
+.intro-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--radius-md);
+  background: var(--surface-3); border: 1px solid var(--line-strong); color: var(--text); margin-bottom: 11px; }
+.intro-copy h1 { font-size: clamp(2.6rem, 5.5vw, 4.1rem); font-weight: 300; letter-spacing: -.035em; line-height: 1.15; }
+.intro-copy p { color: var(--text-muted); line-height: 1.65; margin-top: 7px; }
+.intro-art { width: 53%; height: 100%; object-fit: cover; object-position: center; position: absolute;
+  inset-inline-end: 0; inset-block: 0; z-index: 0; mix-blend-mode: lighten; }
+.service-note { padding: 11px 15px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 9px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-md); margin-bottom: 20px; color: var(--text-muted); }
+.service-note strong { color: var(--text); font-weight: 500; }
+.service-note p { font-size: .91rem; }
+.service-actions { justify-content: space-between; align-items: center; }
+.service-actions .actions { margin: 0; }
+.order-layout { grid-template-columns: minmax(0, 1fr) minmax(275px, 320px); gap: 20px; }
+.order-sections { gap: 14px; }
+.panel { padding: 19px; background: var(--surface); border-color: var(--line-strong); }
+.panel-heading { margin-bottom: 15px; gap: 9px; }
+.panel-heading h2 { font-size: 1.16rem; }
+.panel-heading .section-icon { display: inline-grid; flex: 0 0 34px; width: 34px; height: 34px; place-items: center;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm); color: var(--text); background: var(--surface-3); }
+.section-icon lucide-icon { color: inherit; }
+.destination-grid { gap: 10px; }
+.schedule { margin-top: 12px; }
+.item-row { grid-template-columns: minmax(100px, 1.55fr) minmax(56px, .52fr) minmax(110px, 1fr); }
+.item-row:has(.remove) { grid-template-columns: minmax(100px, 1.55fr) minmax(56px, .52fr) minmax(110px, 1fr) 38px; }
+.collection-row { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 15px;
+  display: grid; grid-template-columns: 1fr minmax(115px, .8fr); align-items: center; gap: 8px; }
+.summary .panel-heading { margin-bottom: 13px; }
+.summary-location { border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 7px 10px;
+  margin-bottom: 13px; display: flex; gap: 8px; align-items: center; color: var(--text); font-size: .9rem; }
+.summary-help { text-align: center; color: var(--text-muted); font-size: .83rem; }
+.summary .button.text { min-height: 42px; font-size: .86rem; }
+.summary .button.primary { min-height: 52px; }
+
+@media (max-width: 900px) {
+  .order-layout { grid-template-columns: minmax(0, 1fr) minmax(220px, 265px); gap: 14px; }
+  .panel { padding: 16px; }
+}
+@media (max-width: 720px) {
+  .orders-page { padding-top: 17px; }
+  .order-intro { min-height: 179px; padding: 18px; }
+  .intro-art { width: 48%; }
+  .intro-copy { max-width: 74%; }
+  .intro-copy h1 { font-size: clamp(2.35rem, 7.7vw, 3.4rem); }
+  .intro-copy p { font-size: .89rem; }
+  .order-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 430px) {
+  .order-intro { padding: 16px; min-height: 166px; border-radius: 18px; }
+  .intro-art { width: 39%; object-fit: cover; object-position: 26% center; opacity: .72; }
+  .intro-copy { max-width: 77%; }
+  .intro-icon { width: 33px; height: 33px; margin-bottom: 6px; }
+  .service-note { padding: 10px; font-size: .88rem; }
+  .panel { padding: 15px; border-radius: 17px; }
+  .item-row { grid-template-columns: minmax(50px, .5fr) 1fr; }
+  .item-row:has(.remove) { grid-template-columns: minmax(50px, .5fr) 1fr 38px; }
+  .collection-row { grid-template-columns: 1fr 104px; }
+  .collection-row label { font-size: .88rem; }
+}

@@ -1,0 +1,38 @@
+<header class="admin-heading"><h1>{{ lang.text('صافي أرباح التوصيل') }}</h1></header>
+<form class="admin-panel profit-panel" (ngSubmit)="load()">
+  <div class="admin-form-grid">
+    <label>{{ lang.text('من تاريخ') }}<wasalha-date fieldId="profit-from" [min]="null" name="from" [(ngModel)]="from" /></label>
+    <label>{{ lang.text('إلى تاريخ') }}<wasalha-date fieldId="profit-to" [min]="null" name="to" [(ngModel)]="to" /></label>
+  </div>
+  <button type="submit" class="button primary compact profit-action" [disabled]="loading()">{{ lang.text('عرض التقرير') }}</button>
+</form>
+
+@let result = report();
+@if (loading()) { <p class="admin-empty" role="status">{{ lang.text('جارٍ حساب صافي الأرباح…') }}</p> }
+@else if (error()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+@else if (result) {
+  <section class="admin-panel profit-panel" [attr.aria-label]="lang.text('نتيجة صافي الأرباح')">
+    <h2>{{ lang.text('صافي رسوم التوصيل بعد عمولات المندوبين') }}</h2>
+    <p class="profit-total"><bdi>{{ result.totalCompanyProfit | number:'1.2-2' }} {{ lang.text('ج.م') }}</bdi> · {{ lang.text(resultLabel(result.profitDirection)) }}</p>
+    @if (period(); as range) {
+      <p class="admin-subtle">{{ lang.text('الطلبات المنشأة من') }} <bdi>{{ range.from }}</bdi> {{ lang.text('إلى') }} <bdi>{{ range.to }}</bdi>
+        {{ lang.text('وكل محاولاتها ومرتجعاتها المسجّلة حتى الآن.') }}</p>
+    }
+    <div class="admin-table-scroll profit-table" tabindex="0" role="region" [attr.aria-label]="lang.text('تفاصيل الأرباح')">
+      <table class="admin-table"><thead><tr><th scope="col">{{ lang.text('المصدر') }}</th><th scope="col">{{ lang.text('رسوم التوصيل') }}</th>
+        <th scope="col">{{ lang.text('عمولات المندوبين') }}</th><th scope="col">{{ lang.text('الصافي') }}</th></tr></thead>
+        <tbody>
+          @for (row of [{label: 'الطلبات', amount: result.orders}, {label: 'المرتجعات', amount: result.returns}]; track row.label) {
+            <tr><th scope="row">{{ lang.text(row.label) }}</th>
+              <td><bdi>{{ row.amount.fees | number:'1.2-2' }} {{ lang.text('ج.م') }}</bdi></td>
+              <td><bdi>{{ row.amount.courierEarnings | number:'1.2-2' }} {{ lang.text('ج.م') }}</bdi></td>
+              <td><bdi>{{ row.amount.net | number:'1.2-2' }} {{ lang.text('ج.م') }}</bdi> · {{ lang.text(resultLabel(row.amount.direction)) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>{{ lang.text('الطلبات المسلّمة') }} {{ result.totalOrders }} · {{ lang.text('المرتجعات المستلمة') }} {{ result.pickedUpReturns }}</p>
+    <p>{{ lang.text('مبالغ ردّها المندوبون للعملاء على حساب التجار') }} <bdi>{{ result.customerRefunds | number:'1.2-2' }} {{ lang.text('ج.م') }}</bdi></p>
+  </section>
+}

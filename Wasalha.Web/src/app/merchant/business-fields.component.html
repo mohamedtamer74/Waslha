@@ -1,0 +1,94 @@
+<header class="admin-heading">
+  <div>
+    <h1>{{ lang.text('مجالات النشاط') }}</h1>
+    <p>{{ admin ? lang.text('أضف المجال هنا، وحدّد التجار اللي يقدروا يستخدموه من صفحة التجار.') : lang.text('المجالات المسندة لحسابك لاستخدامها في الأنشطة التجارية.') }}</p>
+  </div>
+  @if (admin) {
+    <div class="admin-row-actions">
+      <a class="button secondary compact" routerLink="/dashboard/merchants">{{ lang.text('تحديد مجالات التجار') }}</a>
+      <button type="button" class="button primary compact" (click)="open({ mode: 'create' })">
+        <lucide-icon [img]="icons.Plus" [size]="16" /> {{ lang.text('إضافة مجال') }}
+      </button>
+    </div>
+  }
+</header>
+
+@if (success()) { <p class="admin-banner success" role="status">{{ lang.text(success()) }}</p> }
+@if (error() && !loading()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+
+<section class="admin-panel" [attr.aria-label]="lang.text('مجالات النشاط')">
+  <form class="admin-toolbar" (submit)="search($event, searchInput.value)">
+    <label class="admin-search">{{ lang.text('البحث باسم المجال') }}
+      <input #searchInput type="search" [placeholder]="lang.text('اكتب جزءًا من الاسم')" />
+    </label>
+    <button type="submit" class="button secondary"><lucide-icon [img]="icons.Search" [size]="16" /> {{ lang.text('بحث') }}</button>
+  </form>
+  @let view = list();
+  @if (loading()) {
+    <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل المجالات…') }}</p>
+  } @else if (view) {
+    @if (view.data.length) {
+      <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول المجالات')">
+        <table class="admin-table">
+          <thead><tr><th scope="col">{{ lang.text('المجال') }}</th>@if (admin) { <th scope="col">{{ lang.text('الإجراءات') }}</th> }</tr></thead>
+          <tbody>
+            @for (field of view.data; track field.id) {
+              <tr>
+                <td>
+                  <div class="admin-person">
+                    <span class="admin-avatar"><lucide-icon [img]="icons.LayoutGrid" [size]="16" /></span>
+                    <strong>{{ field.name }}</strong>
+                  </div>
+                </td>
+                @if (admin) {
+                  <td>
+                    <div class="admin-row-actions">
+                      <button type="button" class="icon-button" [attr.aria-label]="lang.text('تعديل') + ' ' + field.name" [title]="lang.text('تعديل')"
+                        (click)="open({ mode: 'edit', field })"><lucide-icon [img]="icons.Pencil" [size]="16" /></button>
+                      <button type="button" class="icon-button" [attr.aria-label]="lang.text('حذف') + ' ' + field.name" [title]="lang.text('حذف')"
+                        (click)="open({ mode: 'delete', field })"><lucide-icon [img]="icons.Trash2" [size]="16" /></button>
+                    </div>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="admin-pagination">
+        <span>{{ view.itemsCount }} {{ lang.text('مجال') }}</span>
+        <div class="admin-pagination-controls">
+          <button type="button" class="button secondary compact" [disabled]="view.pageIndex <= 1"
+            (click)="load(view.pageIndex - 1)"><lucide-icon [img]="icons.ChevronRight" [size]="15" /> {{ lang.text('السابق') }}</button>
+          <span>{{ view.pageIndex }} {{ lang.text('من') }} {{ view.pagesCount }}</span>
+          <button type="button" class="button secondary compact" [disabled]="view.pageIndex >= view.pagesCount"
+            (click)="load(view.pageIndex + 1)">{{ lang.text('التالي') }} <lucide-icon [img]="icons.ChevronLeft" [size]="15" /></button>
+        </div>
+      </footer>
+    } @else {
+      <p class="admin-empty">{{ query() ? lang.text('لا توجد مجالات مطابقة للبحث.') : admin ? lang.text('لسه مفيش مجالات مضافة.') : lang.text('لا توجد مجالات مسندة لحسابك.') }}</p>
+    }
+  } @else {
+    <div class="admin-empty"><button type="button" class="button secondary" (click)="load()">{{ lang.text('إعادة المحاولة') }}</button></div>
+  }
+</section>
+
+@if (dialog(); as current) {
+  <wasalha-admin-dialog [title]="current.mode === 'create' ? lang.text('إضافة مجال نشاط') : current.mode === 'edit' ? lang.text('تعديل المجال') : lang.text('حذف المجال')"
+    [busy]="saving()" (dismissed)="dialog.set(null)">
+    <form (submit)="save($event, current)">
+      @if (current.mode === 'delete') {
+        <p>{{ lang.text('هل تريد حذف') }} «{{ current.field.name }}»{{ lang.text('؟') }}</p>
+      } @else {
+        <label class="admin-control">{{ lang.text('اسم المجال') }} <input [formControl]="name" maxlength="120" required /></label>
+      }
+      @if (dialogError()) { <p class="admin-banner" role="alert">{{ lang.text(dialogError()) }}</p> }
+      <div class="admin-dialog-actions">
+        <button type="button" class="button secondary" [disabled]="saving()" (click)="dialog.set(null)">{{ lang.text('إلغاء') }}</button>
+        <button type="submit" class="button" [class.danger]="current.mode === 'delete'" [class.primary]="current.mode !== 'delete'" [disabled]="saving()">
+          {{ saving() ? lang.text('جارٍ الحفظ…') : current.mode === 'delete' ? lang.text('حذف المجال') : lang.text('حفظ المجال') }}
+        </button>
+      </div>
+    </form>
+  </wasalha-admin-dialog>
+}

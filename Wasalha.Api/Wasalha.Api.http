@@ -1,0 +1,6 @@
+@Wasalha.Api_HostAddress = http://localhost:5055
+
+GET {{Wasalha.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "angular",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist/wasalha-web/browser",
+  "rewrites": [
+    {
+      "source": "/api/Users/:action(GetAllUsers|GetAllMerchants|GetAllEmployees|GetAllDeliveries)",
+      "destination": "https://wassalha.runasp.net/:action"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://wassalha.runasp.net/api/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+.courier-location-panel { padding: 16px; }
+.courier-live-map {
+  height: clamp(270px, 55vh, 520px);
+  isolation: isolate;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+.courier-live-map.courier-map-waiting { height: 0; visibility: hidden; }
+.courier-live-map .leaflet-tile-pane { filter: brightness(.92) saturate(.78); }

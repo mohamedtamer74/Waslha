@@ -1,0 +1,85 @@
+<header class="admin-heading">
+  <div>
+    <h1>{{ lang.text('الموظفون') }}</h1>
+    <p>{{ lang.text('أضف موظفيك وحدّد الأنشطة التجارية المسندة لكل موظف.') }}</p>
+  </div>
+  <button type="button" class="button primary" (click)="open()">
+    <lucide-icon [img]="icons.Plus" [size]="17" /> {{ lang.text('إضافة موظف') }}
+  </button>
+</header>
+
+@if (success()) { <p class="admin-banner success" role="status">{{ lang.text(success()) }}</p> }
+@if (error() && !loading()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+
+<section class="admin-panel" [attr.aria-label]="lang.text('الموظفون')">
+  @if (canSearch()) {
+    <form class="admin-toolbar" (submit)="search($event, searchInput.value)">
+      <label class="admin-search">{{ lang.text('البحث بالاسم أو اسم المستخدم') }}
+        <input #searchInput type="search" [placeholder]="lang.text('اكتب جزءًا من الاسم')" />
+      </label>
+      <button type="submit" class="button secondary"><lucide-icon [img]="icons.Search" [size]="16" /> {{ lang.text('بحث') }}</button>
+    </form>
+  }
+  @let view = list();
+  @if (loading()) {
+    <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل الموظفين…') }}</p>
+  } @else if (error()) {
+    <div class="admin-empty"><button type="button" class="button secondary" (click)="load(view?.pageIndex)">{{ lang.text('إعادة المحاولة') }}</button></div>
+  } @else if (view && view.data.length) {
+    <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول الموظفين')">
+      <table class="admin-table">
+        <thead><tr><th scope="col">{{ lang.text('الموظف') }}</th><th scope="col">{{ lang.text('الهاتف') }}</th><th scope="col">{{ lang.text('الأنشطة المسندة') }}</th><th scope="col">{{ lang.text('الإجراءات') }}</th></tr></thead>
+        <tbody>
+          @for (employee of view.data; track employee.id) {
+            <tr>
+              <td>
+                <div class="admin-person">
+                  <span class="admin-avatar"><lucide-icon [img]="icons.UserRound" [size]="16" /></span>
+                  <div>
+                    <strong>{{ employee.name || employee.username }}</strong>
+                    @if (employee.name && employee.name !== employee.username) {
+                      <div class="admin-subtle"><bdi>{{ employee.username }}</bdi></div>
+                    }
+                  </div>
+                </div>
+              </td>
+              <td><bdi>{{ employee.phoneNumber || '—' }}</bdi></td>
+              <td>
+                <div class="admin-badges">
+                  @for (assignment of employee.businessAssignments; track assignment.businessId) {
+                    <span class="admin-badge">{{ assignment.businessName || (lang.text('نشاط رقم ') + assignment.businessId) }}</span>
+                  } @empty {
+                    <span class="admin-subtle">{{ lang.text('لا توجد أنشطة مسندة.') }}</span>
+                  }
+                </div>
+              </td>
+              <td>
+                <div class="admin-row-actions">
+                  <button type="button" class="icon-button" [attr.aria-label]="lang.text('تعديل ') + (employee.name || employee.username)"
+                    [title]="lang.text('تعديل')" (click)="open(employee)"><lucide-icon [img]="icons.Pencil" [size]="16" /></button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <footer class="admin-pagination">
+      <span>{{ view.itemsCount }} {{ lang.text('موظف') }}</span>
+      <div class="admin-pagination-controls">
+        <button type="button" class="button secondary compact" [disabled]="view.pageIndex <= 1"
+          (click)="load(view.pageIndex - 1)"><lucide-icon [img]="icons.ChevronRight" [size]="15" /> {{ lang.text('السابق') }}</button>
+        <span>{{ view.pageIndex }} {{ lang.text('من') }} {{ view.pagesCount }}</span>
+        <button type="button" class="button secondary compact" [disabled]="view.pageIndex >= view.pagesCount"
+          (click)="load(view.pageIndex + 1)">{{ lang.text('التالي') }} <lucide-icon [img]="icons.ChevronLeft" [size]="15" /></button>
+      </div>
+    </footer>
+  } @else {
+    <p class="admin-empty">{{ lang.text(query() ? 'لا يوجد موظفون مطابقون للبحث.' : 'لسه مفيش موظفين مضافين.') }}</p>
+  }
+</section>
+
+@if (dialog(); as current) {
+  <wasalha-account-editor [merchantMode]="true" [account]="current.account"
+    [initialBusinessId]="current.businessId ?? null" (saved)="saved()" (dismissed)="dialog.set(null)" />
+}

@@ -1,0 +1,75 @@
+<header class="admin-heading">
+  <h1>{{ lang.text(title) }}</h1>
+  <button type="button" class="button secondary compact" [disabled]="loading()" (click)="load(true)">{{ lang.text('تحديث') }}</button>
+</header>
+
+<section class="admin-panel overview-toolbar" [attr.aria-label]="lang.text('نطاق لوحة التحكم')">
+  <label class="overview-picker" id="overview-business-label">{{ lang.text('النشاط') }}
+    <wasalha-select fieldId="overview-business" [placeholder]="lang.text('كل الأنشطة')"
+      [options]="businessOptions()" [blocked]="!businesses().length"
+      [ngModel]="selected() ?? 0" (ngModelChange)="selectBusiness($event === 0 ? null : $event)" />
+  </label>
+  <div class="overview-links">
+    @if (role === 'admin') {
+      <a class="button primary compact" routerLink="/dashboard/dispatch">{{ lang.text('توزيع الطلبات') }}</a>
+    } @else {
+      <a class="button primary compact" [routerLink]="root + '/orders/new'"
+        [queryParams]="{ businessId: selected() }">{{ lang.text('إنشاء طلب') }}</a>
+    }
+    <a class="button secondary compact" [routerLink]="root + '/reports'">{{ lang.text('التقارير') }}</a>
+  </div>
+</section>
+
+@if (notice()) { <p class="admin-banner" role="status">{{ lang.text(notice()) }}</p> }
+@if (error()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+
+@if (loading()) {
+  <dl class="overview-metrics" aria-hidden="true">
+    @for (slot of skeletonSlots; track slot) {
+      <div class="admin-panel"><ngx-skeleton-loader [theme]="skeletonTheme" [count]="2" animation="wave" /></div>
+    }
+  </dl>
+  <section class="admin-panel overview-chart" aria-hidden="true">
+    <ngx-skeleton-loader [count]="6" animation="wave" [theme]="{ 'height': '24px', 'border-radius': '8px', 'margin-bottom': '12px' }" />
+  </section>
+} @else {
+  @if (overview(); as data) {
+    @if (role === 'employee' && !data.businesses.length) {
+      <p class="admin-banner">{{ lang.text('مفيش أنشطة مسندة لحسابك. التاجر يقدر يضيف إسناد من شاشة الموظفين.') }}</p>
+    } @else {
+      <dl class="overview-metrics" auto-animate [attr.aria-label]="lang.text('ملخص الطلبات والمرتجعات')">
+        @for (metric of metrics; track metric.key) {
+          <div class="admin-panel">
+            <dt>{{ lang.text(metric.label) }}</dt><dd>{{ data[metric.key] | number }}</dd>
+          </div>
+        }
+      </dl>
+      <section class="admin-panel overview-chart" [attr.aria-label]="lang.text('توزيع الطلبات حسب الحالة')">
+        <div class="admin-toolbar"><h2>{{ lang.text('توزيع الطلبات') }}</h2></div>
+        <div class="overview-chart-canvas">
+          <canvas baseChart type="doughnut" [data]="statusChart()" [options]="chartOptions"></canvas>
+        </div>
+      </section>
+      <section class="admin-panel overview-recent" [attr.aria-label]="lang.text('أحدث الطلبات')">
+        <div class="admin-toolbar">
+          <h2>{{ lang.text('أحدث الطلبات') }}</h2>
+          <a class="button secondary compact" [routerLink]="root + '/orders'">{{ lang.text('عرض الطلبات') }}</a>
+        </div>
+        @if (data.recentOrders.length) {
+          <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول أحدث الطلبات')">
+            <table class="admin-table">
+              <thead><tr><th scope="col">{{ lang.text('الطلب') }}</th><th scope="col">{{ lang.text('النشاط') }}</th><th scope="col">{{ lang.text('العميل') }}</th>
+                <th scope="col">{{ lang.text('الحالة') }}</th><th scope="col">{{ lang.text('تاريخ الإنشاء') }}</th></tr></thead>
+              <tbody auto-animate>
+                @for (order of data.recentOrders; track order.id) {
+                  <tr><td><bdi>#{{ order.id }}</bdi></td><td>{{ order.businessName }}</td><td>{{ order.customerName }}</td>
+                    <td>{{ lang.text(statuses[order.status]) }}</td><td><bdi>{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</bdi></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else { <p class="admin-empty">{{ lang.text('مفيش طلبات في النطاق المختار.') }}</p> }
+      </section>
+    }
+  }
+}

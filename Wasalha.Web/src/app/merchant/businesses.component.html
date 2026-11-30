@@ -1,0 +1,151 @@
+<header class="admin-heading">
+  <div>
+    <h1>{{ lang.text('الأنشطة التجارية') }}</h1>
+    <p>{{ admin ? lang.text('أضف الأنشطة لحسابات التجار وحدّد مجال وموقع كل نشاط.') : lang.text('تابع أنشطتك وحدّد مجال وموقع كل نشاط.') }}</p>
+  </div>
+  <button type="button" class="button primary" [disabled]="rowBusy()" (click)="create()">
+    <lucide-icon [img]="icons.Plus" [size]="17" /> {{ lang.text('إضافة نشاط') }}
+  </button>
+</header>
+
+@if (success()) { <p class="admin-banner success" role="status">{{ lang.text(success()) }}</p> }
+@if (error() && !loading()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+
+<section class="admin-panel" [attr.aria-label]="lang.text('الأنشطة التجارية')">
+  <form class="admin-toolbar" (submit)="search($event, searchInput.value)">
+    <label class="admin-search">{{ lang.text('البحث باسم النشاط') }}
+      <input #searchInput type="search" [placeholder]="lang.text('اكتب جزءًا من الاسم')" />
+    </label>
+    <button type="submit" class="button secondary"><lucide-icon [img]="icons.Search" [size]="16" /> {{ lang.text('بحث') }}</button>
+  </form>
+  @let view = list();
+  @if (loading()) {
+    <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل الأنشطة…') }}</p>
+  } @else if (view) {
+    @if (view.data.length) {
+      <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول الأنشطة')">
+        <table class="admin-table">
+          <thead><tr>
+            <th scope="col">{{ lang.text('النشاط') }}</th>
+            @if (admin) { <th scope="col">{{ lang.text('التاجر') }}</th> }
+            <th scope="col">{{ lang.text('المجال') }}</th><th scope="col">{{ lang.text('الموقع') }}</th><th scope="col">{{ lang.text('الإجراءات') }}</th>
+          </tr></thead>
+          <tbody>
+            @for (business of view.data; track business.id) {
+              <tr>
+                <td>
+                  <div class="admin-person">
+                    <span class="admin-avatar"><lucide-icon [img]="icons.Store" [size]="16" /></span>
+                    <button type="button" [disabled]="rowBusy()" (click)="openBusiness('view', business)">{{ business.name }}</button>
+                  </div>
+                </td>
+                @if (admin) { <td>{{ business.merchantName || (lang.text('تاجر رقم') + ' ' + business.merchantId) }}</td> }
+                <td>{{ business.businessFieldName || '—' }}</td>
+                <td>
+                  <div class="business-location">
+                    {{ business.governorateName || '—' }}
+                    @if (business.cityName || business.areaName) {
+                      <span class="admin-subtle">{{ business.cityName }}{{ business.cityName && business.areaName ? ' · ' : '' }}{{ business.areaName }}</span>
+                    }
+                  </div>
+                </td>
+                <td>
+                  <div class="admin-row-actions">
+                    <button type="button" class="icon-button" [disabled]="rowBusy()"
+                      [attr.aria-label]="lang.text('عرض') + ' ' + business.name" [title]="lang.text('عرض')"
+                      (click)="openBusiness('view', business)"><lucide-icon [img]="icons.Eye" [size]="16" /></button>
+                    <button type="button" class="icon-button" [disabled]="rowBusy()"
+                      [attr.aria-label]="lang.text('تعديل') + ' ' + business.name" [title]="lang.text('تعديل')"
+                      (click)="openBusiness('edit', business)"><lucide-icon [img]="icons.Pencil" [size]="16" /></button>
+                    <button type="button" class="icon-button" [disabled]="rowBusy()"
+                      [attr.aria-label]="lang.text('حذف') + ' ' + business.name" [title]="lang.text('حذف')"
+                      (click)="confirmDelete(business)"><lucide-icon [img]="icons.Trash2" [size]="16" /></button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="admin-pagination">
+        <span>{{ view.itemsCount }} {{ lang.text('نشاط') }}</span>
+        <div class="admin-pagination-controls">
+          <button type="button" class="button secondary compact" [disabled]="view.pageIndex <= 1"
+            (click)="load(view.pageIndex - 1)"><lucide-icon [img]="icons.ChevronRight" [size]="15" /> {{ lang.text('السابق') }}</button>
+          <span>{{ view.pageIndex }} {{ lang.text('من') }} {{ view.pagesCount }}</span>
+          <button type="button" class="button secondary compact" [disabled]="view.pageIndex >= view.pagesCount"
+            (click)="load(view.pageIndex + 1)">{{ lang.text('التالي') }} <lucide-icon [img]="icons.ChevronLeft" [size]="15" /></button>
+        </div>
+      </footer>
+    } @else {
+      <div class="admin-empty business-empty">
+        <p>{{ query() ? lang.text('لا توجد أنشطة مطابقة للبحث.') : lang.text('لسه مفيش أنشطة تجارية مضافة.') }}</p>
+        @if (!query()) {
+          <a class="button text compact" [routerLink]="admin ? '/dashboard/business-fields' : '/merchant/fields'">{{ lang.text('عرض مجالات النشاط المتاحة') }}</a>
+        }
+      </div>
+    }
+  } @else {
+    <div class="admin-empty"><button type="button" class="button secondary" (click)="load()">{{ lang.text('إعادة المحاولة') }}</button></div>
+  }
+</section>
+
+@if (dialog(); as current) {
+  @if (current.mode === 'create') {
+    <wasalha-business-editor [admin]="admin" (saved)="saved($event)" (dismissed)="dialog.set(null)" />
+  } @else if (current.mode === 'edit') {
+    <wasalha-business-editor [initial]="current.business" [admin]="admin" (saved)="saved($event)" (dismissed)="dialog.set(null)" />
+  } @else if (current.mode === 'delete') {
+    <wasalha-admin-dialog [title]="lang.text('حذف النشاط')" [busy]="saving()" (dismissed)="dialog.set(null)">
+      <p>{{ lang.text('هل تريد حذف') }} «{{ current.business.name }}»{{ lang.text('؟') }}</p>
+      @if (dialogError()) { <p class="admin-banner" role="alert">{{ lang.text(dialogError()) }}</p> }
+      <div class="admin-dialog-actions">
+        <button type="button" class="button secondary" [disabled]="saving()" (click)="dialog.set(null)">{{ lang.text('إلغاء') }}</button>
+        <button type="button" class="button danger" [disabled]="saving()" (click)="deleteBusiness(current.business)">
+          {{ saving() ? lang.text('جارٍ الحذف…') : lang.text('حذف النشاط') }}
+        </button>
+      </div>
+    </wasalha-admin-dialog>
+  } @else {
+    @let business = current.business;
+    <wasalha-admin-dialog [title]="lang.text('تفاصيل النشاط التجاري')" (dismissed)="dialog.set(null)">
+      <dl class="admin-detail-grid">
+        <div><dt>{{ lang.text('الاسم') }}</dt><dd>{{ business.name }}</dd></div>
+        @if (admin) {
+          <div><dt>{{ lang.text('التاجر') }}</dt><dd>{{ business.merchantName || (lang.text('تاجر رقم') + ' ' + business.merchantId) }}</dd></div>
+        }
+        <div><dt>{{ lang.text('المجال') }}</dt><dd>{{ business.businessFieldName || '—' }}</dd></div>
+        <div><dt>{{ lang.text('المحافظة') }}</dt><dd>{{ business.governorateName || '—' }}</dd></div>
+        <div><dt>{{ lang.text('المدينة') }}</dt><dd>{{ business.cityName || '—' }}</dd></div>
+        <div><dt>{{ lang.text('المنطقة') }}</dt><dd>{{ business.areaName || '—' }}</dd></div>
+        <div class="business-employees">
+          <dt>{{ lang.text('الموظفون المسندون للنشاط') }}</dt>
+          <dd class="admin-badges">
+            @for (employee of business.employeeBusinesses; track employee.userId) {
+              <span class="admin-badge">{{ employee.name }}</span>
+            } @empty {
+              <span class="admin-subtle">{{ lang.text('لا يوجد موظفون مسندون.') }}</span>
+            }
+          </dd>
+        </div>
+        @if (business.latitude != null && business.longitude != null) {
+          <div><dt>{{ lang.text('الإحداثيات') }}</dt><dd><bdi>{{ business.latitude }}, {{ business.longitude }}</bdi></dd></div>
+        }
+        @if (business.mediaLinks?.length) {
+          <div class="business-media"><dt>{{ lang.text('روابط الوسائط') }}</dt>
+            <dd><ul>@for (link of business.mediaLinks; track $index) { <li><bdi>{{ link }}</bdi></li> }</ul></dd>
+          </div>
+        }
+      </dl>
+      <div class="admin-dialog-actions">
+        @if (!admin) {
+          <a class="button primary" routerLink="/merchant/orders/new" [queryParams]="{ businessId: business.id }"
+            (click)="dialog.set(null)">{{ lang.text('إنشاء طلب للنشاط') }}</a>
+          <a class="button secondary" routerLink="/merchant/employees" [queryParams]="{ businessId: business.id }"
+            (click)="dialog.set(null)">{{ lang.text('إدارة الموظفين') }}</a>
+        }
+        <button type="button" class="button secondary" (click)="dialog.set(null)">{{ lang.text('إغلاق') }}</button>
+      </div>
+    </wasalha-admin-dialog>
+  }
+}

@@ -1,0 +1,90 @@
+<header class="admin-heading">
+  <div>
+    <h1>{{ lang.text('طلباتي') }}</h1>
+    <p>{{ lang.text('تابع الطلبات المسندة لك وحالتها ومواعيدها.') }}</p>
+  </div>
+  <a class="button secondary" routerLink="/courier/returns">{{ lang.text('مرتجعاتي') }}</a>
+</header>
+
+@if (success()) { <p class="admin-banner success" role="status">{{ lang.text(success()) }}</p> }
+@if (detailError()) { <p class="admin-banner" role="alert">{{ lang.text(detailError()) }}</p> }
+
+<div class="courier-order-views" role="group" [attr.aria-label]="lang.text('عرض الطلبات')">
+  @for (view of views; track view.id) {
+    <button type="button" [attr.aria-pressed]="selectedView() === view.id" (click)="selectView(view.id)">
+      <lucide-icon [img]="view.icon" [size]="16" aria-hidden="true" /> {{ lang.text(view.label) }}
+    </button>
+  }
+</div>
+
+<section class="admin-panel" [attr.aria-label]="lang.text('طلبات المندوب')">
+  @let page = orders();
+  @let inReport = selectedView() === 'reports';
+  <div class="courier-order-toolbar">
+    @if (inReport) {
+      <wasalha-courier-period [period]="period()" [loading]="loading()" (applied)="runReport($event)" />
+    }
+    <label class="courier-status-filter">{{ lang.text('الحالة') }}
+      <wasalha-select fieldId="courier-status" placeholder="كل الحالات" [options]="statusFilterOptions()"
+        [ngModel]="status()" (ngModelChange)="changeStatus($any($event))" />
+    </label>
+  </div>
+  @if (loading()) {
+    <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل الطلبات…') }}</p>
+  } @else if (error()) {
+    <div class="admin-empty">
+      <p role="alert">{{ lang.text(error()) }}</p>
+      @if (!inReport || period()) {
+        <button type="button" class="button secondary compact" (click)="load(page?.pageIndex ?? 1)">{{ lang.text('إعادة المحاولة') }}</button>
+      }
+    </div>
+  } @else if (page) {
+    @if (inReport) { <p class="admin-toolbar">{{ lang.text('الطلبات المطابقة') }} {{ page.itemsCount }}</p> }
+    @if (page.data.length) {
+      <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول الطلبات')">
+        <table class="admin-table">
+          <thead><tr><th scope="col">{{ lang.text('الطلب') }}</th><th scope="col">{{ lang.text('العميل') }}</th><th scope="col">{{ lang.text('المنطقة') }}</th>
+            <th scope="col">{{ inReport ? lang.text('تاريخ إنشاء الطلب') : lang.text('موعد التوصيل') }}</th><th scope="col">{{ lang.text('الحالة') }}</th><th scope="col">{{ lang.text('التفاصيل') }}</th></tr></thead>
+          <tbody>
+            @for (order of page.data; track order.id) {
+              <tr>
+                <td><strong>#{{ order.id }}</strong><div class="admin-subtle">{{ order.businessName }}</div></td>
+                <td>{{ order.customerName }}
+                  @if (order.customerPhone) {
+                    <div><a [href]="'tel:' + order.customerPhone"><bdi>{{ order.customerPhone }}</bdi></a></div>
+                  }
+                </td>
+                <td>{{ order.areaName }}</td>
+                <td><bdi>{{ (inReport ? order.createDate : order.scheduledDeliveryDate) | date:'dd/MM/yyyy، HH:mm' }}</bdi></td>
+                <td><span class="admin-badge">{{ lang.text(statusLabel(order.deliveryStatus)) }}</span></td>
+                <td><button class="button secondary compact" type="button" [disabled]="opening()" (click)="open(order.id)">{{ lang.text('فتح الطلب') }}</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="admin-empty">{{ lang.text('مفيش طلبات مطابقة للعرض الحالي.') }}</p>
+    }
+    @if (page.data.length || page.pageIndex > 1) {
+      <footer class="admin-pagination">
+        <span>{{ page.itemsCount }} {{ lang.text('طلب') }}</span>
+        @if (page.pagesCount > 1 || page.pageIndex > 1) {
+          <div class="admin-pagination-controls">
+            <button type="button" class="button secondary compact" [disabled]="page.pageIndex <= 1"
+              (click)="load(page.pageIndex - 1)">{{ lang.text('السابق') }}</button>
+            <span>{{ page.pageIndex }} {{ lang.text('من') }} {{ page.pagesCount }}</span>
+            <button type="button" class="button secondary compact" [disabled]="page.pageIndex >= page.pagesCount"
+              (click)="load(page.pageIndex + 1)">{{ lang.text('التالي') }}</button>
+          </div>
+        }
+      </footer>
+    }
+  } @else if (inReport) {
+    <p class="admin-empty">{{ lang.text('اختار الفترة لعرض الطلبات حسب تاريخ إنشائها.') }}</p>
+  }
+</section>
+
+@if (selected(); as order) {
+  <wasalha-courier-job-dialog [order]="order" (dismissed)="selected.set(null)" (saved)="saved($event)" />
+}

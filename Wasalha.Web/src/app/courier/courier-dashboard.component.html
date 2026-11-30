@@ -1,0 +1,64 @@
+<div class="admin-workspace" wasalha-tables>
+  <aside class="admin-sidebar">
+    <div class="admin-sidebar-bar">
+      <a class="brand" routerLink="/courier" (click)="menuOpen.set(false)">
+        <span class="brand-icon"><lucide-icon [img]="icons.Box" [size]="21" /></span>
+        <span>{{ lang.text('وصلها') }}<span class="brand-period">.</span></span>
+      </a>
+      <button type="button" class="icon-button admin-mobile-menu-toggle" [attr.aria-expanded]="menuOpen()"
+        aria-controls="courier-navigation" [attr.aria-label]="menuOpen() ? lang.text('إغلاق القائمة') : lang.text('فتح القائمة')"
+        (click)="menuOpen.set(!menuOpen())">
+        <lucide-icon [img]="menuOpen() ? icons.X : icons.Menu" [size]="22" />
+      </button>
+    </div>
+    <div id="courier-navigation" class="admin-navigation-panel" [class.is-open]="menuOpen()">
+      <nav [attr.aria-label]="lang.text('لوحة المندوب')">
+        <a class="admin-nav-link" routerLink="/courier" routerLinkActive="current" [routerLinkActiveOptions]="{exact: true}"
+          ariaCurrentWhenActive="page" (click)="menuOpen.set(false)"><lucide-icon [img]="icons.LayoutDashboard" [size]="18" /> {{ lang.text('الرئيسية') }}</a>
+        <a class="admin-nav-link" routerLink="/courier/location" routerLinkActive="current"
+          ariaCurrentWhenActive="page" (click)="menuOpen.set(false)"><lucide-icon [img]="icons.MapPin" [size]="18" /> {{ lang.text('موقعي') }}</a>
+        <a class="admin-nav-link" routerLink="/courier/orders" routerLinkActive="current"
+          ariaCurrentWhenActive="page" (click)="menuOpen.set(false)"><lucide-icon [img]="icons.Package" [size]="18" /> {{ lang.text('طلباتي') }}</a>
+        <a class="admin-nav-link" routerLink="/courier/returns" routerLinkActive="current"
+          ariaCurrentWhenActive="page" (click)="menuOpen.set(false)"><lucide-icon [img]="icons.RotateCcw" [size]="18" /> {{ lang.text('المرتجعات') }}</a>
+        <a class="admin-nav-link" routerLink="/courier/finance" routerLinkActive="current"
+          ariaCurrentWhenActive="page" (click)="menuOpen.set(false)"><lucide-icon [img]="icons.Wallet" [size]="18" /> {{ lang.text('أرباحي والتحصيل') }}</a>
+      </nav>
+      <button type="button" class="admin-nav-link admin-mobile-logout" [disabled]="signingOut()" (click)="signOut()">
+        <lucide-icon [img]="icons.LogOut" [size]="18" /> {{ lang.text('تسجيل الخروج') }}
+      </button>
+    </div>
+  </aside>
+  <div class="admin-main">
+    <header class="admin-top">
+      <span class="admin-top-title">{{ lang.text('لوحة المندوب') }}</span>
+      <div class="admin-session">
+        <wasalha-command-trigger />
+        <wasalha-language-switch />
+        <button type="button" class="icon-button admin-desktop-logout" [attr.aria-label]="lang.text('تسجيل الخروج')" [disabled]="signingOut()" (click)="signOut()">
+          <lucide-icon [img]="icons.LogOut" [size]="18" />
+        </button>
+      </div>
+    </header>
+    <main id="main" class="admin-content">
+      @if (tracking.permission() === 'denied') {
+        <p class="admin-banner" role="status">{{ lang.text('إذن الموقع مقفول. اسمح بالموقع من إعدادات الموقع في المتصفح، وأعد فتح اللوحة لو لسه مفيش تحديث.') }}</p>
+      } @else if (tracking.permission() === 'unsupported') {
+        <p class="admin-banner" role="status">{{ lang.text('افتح لوحة المندوب من رابط آمن على متصفح يدعم تحديد الموقع.') }}</p>
+      } @else if (tracking.permission() === 'prompt' && !permissionDialog()) {
+        <p><button type="button" class="button secondary compact" (click)="permissionDialog.set(true)">{{ lang.text('السماح بالموقع') }}</button></p>
+      }
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+@if (permissionDialog() && tracking.permission() === 'prompt') {
+  <wasalha-admin-dialog [title]="lang.text('السماح بتحديد موقعك')" (dismissed)="permissionDialog.set(false)">
+    <p>{{ lang.text('بعد السماح، موقعك هيتحدّث تلقائيًا كل ١٠ ثواني طالما لوحة المندوب مفتوحة ونشطة.') }}</p>
+    <div class="admin-dialog-actions">
+      <button type="button" class="button secondary" (click)="permissionDialog.set(false)">{{ lang.text('لاحقًا') }}</button>
+      <button type="button" class="button primary" (click)="enableLocation()">{{ lang.text('متابعة وطلب الإذن') }}</button>
+    </div>
+  </wasalha-admin-dialog>
+}

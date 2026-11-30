@@ -1,0 +1,25 @@
+<header class="admin-heading">
+  <div>
+    <h1>{{ lang.text('موقعي') }}</h1>
+    <p>{{ lang.text('تحديث تلقائي كل ١٠ ثواني أثناء استخدام لوحة المندوب.') }}</p>
+  </div>
+</header>
+
+<section class="admin-panel courier-location-panel" [attr.aria-label]="lang.text('موقع المندوب الحالي')">
+  @if (tracking.lastSaved(); as saved) {
+    <p>{{ lang.text('آخر تحديث محفوظ') }} <time [attr.datetime]="saved.toISOString()">{{ saved | date:'HH:mm:ss' }}</time></p>
+  } @else {
+    <p class="admin-subtle">{{ lang.text('في انتظار أول تحديث للموقع.') }}</p>
+  }
+  @if (tracking.error()) { <p class="admin-banner" role="alert">{{ lang.text(tracking.error()) }}</p> }
+  <div class="courier-live-map" #canvas [class.courier-map-waiting]="!tracking.point()" [attr.aria-label]="lang.text('خريطة موقع المندوب')"></div>
+  @if (tracking.point(); as point) {
+    <p class="admin-subtle">{{ lang.text('خط العرض والطول') }} <bdi>{{ point.latitude.toFixed(5) }}, {{ point.longitude.toFixed(5) }}</bdi></p>
+  }
+  @if (mapError()) {
+    <p role="status">{{ lang.text('تعذّر فتح الخريطة.') }}</p>
+    <button type="button" class="button secondary compact" (click)="loadMap()">{{ lang.text('إعادة فتح الخريطة') }}</button>
+  } @else if (tileError()) {
+    <p class="admin-subtle" role="status">{{ lang.text('بعض أجزاء الخريطة مش متاحة حاليًا.') }}</p>
+  }
+</section>

@@ -1,0 +1,110 @@
+<header class="admin-heading">
+  <div>
+    <h1>{{ lang.text('توزيع الطلبات') }}</h1>
+    <p>{{ lang.text('الطلبات في انتظار الإسناد. اختار مندوب من نطاق التوصيل لكل طلب.') }}</p>
+  </div>
+  <button type="button" class="button secondary" [disabled]="loading() || assigning()" (click)="load(orders()?.pageIndex ?? 1)">
+    <lucide-icon [img]="icons.RefreshCw" [size]="16" /> {{ lang.text('تحديث القائمة') }}
+  </button>
+</header>
+
+<div class="admin-toolbar" role="group" [attr.aria-label]="lang.text('نوع الإسناد')">
+  <button type="button" class="button compact" [class.primary]="!returnMode()" [class.secondary]="returnMode()"
+    [attr.aria-pressed]="!returnMode()" [disabled]="loading()" (click)="selectMode(false)">{{ lang.text('الطلبات') }}</button>
+  <button type="button" class="button compact" [class.primary]="returnMode()" [class.secondary]="!returnMode()"
+    [attr.aria-pressed]="returnMode()" [disabled]="loading()" (click)="selectMode(true)">{{ lang.text('المرتجعات') }}</button>
+</div>
+
+@if (success()) { <p class="admin-banner success" role="status">{{ lang.text(success()) }}</p> }
+
+<section class="admin-panel" [attr.aria-label]="lang.text('الطلبات في انتظار الإسناد')">
+  @let page = orders();
+  @if (loading()) {
+    <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل الطلبات…') }}</p>
+  } @else if (error()) {
+    <div class="admin-empty">
+      <p role="alert">{{ lang.text(error()) }}</p>
+      <button type="button" class="button secondary" (click)="load(page?.pageIndex ?? 1)">{{ lang.text('إعادة المحاولة') }}</button>
+    </div>
+  } @else if (page?.data?.length) {
+    <div class="admin-table-scroll" role="region" [attr.aria-label]="lang.text('جدول الطلبات في انتظار الإسناد')" tabindex="0">
+      <table class="admin-table">
+        <thead><tr>
+          <th scope="col">{{ lang.text('الطلب') }}</th><th scope="col">{{ lang.text('العميل') }}</th><th scope="col">{{ lang.text('منطقة التوصيل') }}</th>
+          @if (!returnMode()) { <th scope="col">{{ lang.text('موعد التوصيل') }}</th> }<th scope="col">{{ lang.text('الإسناد') }}</th>
+        </tr></thead>
+        <tbody>
+          @for (order of page!.data; track order.id) {
+            <tr>
+              <td><strong>{{ returnMode() ? lang.text('مرتجع') : lang.text('طلب') }} {{ order.id }}</strong><div class="admin-subtle">{{ order.businessName }}</div></td>
+              <td>{{ order.customerName }}</td>
+              <td>{{ order.areaName }}</td>
+              @if (!returnMode()) { <td><bdi>{{ order.scheduledDeliveryDate | date:'dd/MM/yyyy، HH:mm' }}</bdi></td> }
+              <td><button type="button" class="button secondary compact" (click)="open(order)">
+                <lucide-icon [img]="icons.Truck" [size]="15" /> {{ lang.text('اختيار مندوب') }}
+              </button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <footer class="admin-pagination">
+      <span>{{ page!.itemsCount }} {{ lang.text('طلب') }}</span>
+      @if (page!.pagesCount > 1) {
+        <div class="admin-pagination-controls">
+          <button type="button" class="button secondary compact" [disabled]="page!.pageIndex <= 1" (click)="load(page!.pageIndex - 1)">{{ lang.text('السابق') }}</button>
+          <span>{{ page!.pageIndex }} {{ lang.text('من') }} {{ page!.pagesCount }}</span>
+          <button type="button" class="button secondary compact" [disabled]="page!.pageIndex >= page!.pagesCount" (click)="load(page!.pageIndex + 1)">{{ lang.text('التالي') }}</button>
+        </div>
+      }
+    </footer>
+  } @else {
+    <p class="admin-empty">{{ returnMode() ? lang.text('مفيش مرتجعات في انتظار الإسناد.') : lang.text('مفيش طلبات في انتظار الإسناد.') }}</p>
+  }
+</section>
+
+@if (selectedOrder(); as order) {
+  <wasalha-admin-dialog [title]="(returnMode() ? lang.text('إسناد المرتجع رقم ') : lang.text('إسناد الطلب رقم ')) + order.id" [busy]="assigning()" (dismissed)="close()">
+    <p class="admin-subtle">{{ lang.text('منطقة التوصيل') }} {{ order.areaName }}</p>
+    @if (loadingCouriers()) {
+      <p role="status">{{ lang.text('جارٍ تحميل المندوبين…') }}</p>
+    } @else if (courierError()) {
+      <p class="admin-banner" role="alert">{{ lang.text(courierError()) }}</p>
+      <button type="button" class="button secondary compact" (click)="loadCouriers(order)">{{ lang.text('إعادة المحاولة') }}</button>
+    } @else if (couriers().length) {
+      <fieldset>
+        <legend>{{ lang.text('مندوبو المنطقة') }}</legend>
+        <ul class="dispatch-couriers">
+          @for (courier of couriers(); track courier.id) {
+            <li>
+              <label>
+                <input type="radio" name="dispatch-courier" [checked]="selectedCourier() === courier.id"
+                  [disabled]="assigning()" (change)="selectedCourier.set(courier.id)" />
+                {{ courier.name }}
+              </label>
+              @if (mapUrl(courier); as url) {
+                <a class="button text compact" [href]="url" target="_blank" rel="noopener noreferrer"
+                  [attr.aria-label]="lang.text('آخر موقع محفوظ للمندوب ') + courier.name">
+                  <lucide-icon [img]="icons.MapPin" [size]="14" /> {{ lang.text('آخر موقع محفوظ') }}
+                </a>
+              } @else {
+                <span class="admin-subtle">{{ lang.text('الموقع غير متاح') }}</span>
+              }
+            </li>
+          }
+        </ul>
+      </fieldset>
+      <button type="button" class="button text compact" [disabled]="assigning()" (click)="loadCouriers(order)">{{ lang.text('تحديث مواقع المندوبين') }}</button>
+    } @else {
+      <p>{{ lang.text('مفيش مندوبين مسندين لمنطقة الطلب.') }}</p>
+    }
+
+    @if (assignError()) { <p class="admin-banner" role="alert">{{ lang.text(assignError()) }}</p> }
+    <div class="admin-dialog-actions">
+      <button type="button" class="button secondary" [disabled]="assigning()" (click)="close()">{{ lang.text('إلغاء') }}</button>
+      <button type="button" class="button primary" [disabled]="!selectedCourier() || assigning() || loadingCouriers() || !!courierError()" (click)="assign()">
+        {{ assigning() ? lang.text('جارٍ الإسناد…') : lang.text('حفظ الإسناد') }}
+      </button>
+    </div>
+  </wasalha-admin-dialog>
+}

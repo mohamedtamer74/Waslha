@@ -1,0 +1,160 @@
+<header class="admin-heading">
+  <div><h1>{{ lang.text(title) }}</h1>
+    @if (employee) { <p>{{ lang.text('تقدر تتابع الطلبات والمرتجعات الخاصة بالأنشطة المسندة لحسابك.') }}</p> }
+  </div>
+  <a class="button primary" [routerLink]="employee ? '/employee/orders/new' : '/merchant/orders/new'">{{ lang.text('إنشاء طلب') }}</a>
+</header>
+
+@if (success()) { <p class="admin-banner success" role="status">{{ lang.text(success()) }}</p> }
+
+<section class="admin-panel" [attr.aria-label]="lang.text(title)">
+  <div class="admin-form-grid workflow-filters">
+    <label id="merchant-orders-business-label">{{ lang.text('النشاط') }}
+      <wasalha-select fieldId="merchant-orders-business" [placeholder]="lang.text('كل الأنشطة المتاحة')"
+        [options]="businessOptions()" [ngModel]="businessId" (ngModelChange)="businessId = $event; load(1)" />
+    </label>
+    @if (returnsView) {
+      <label id="merchant-orders-return-filter-label">{{ lang.text('حالة المرتجع') }}
+        <wasalha-select fieldId="merchant-orders-return-filter" [placeholder]="lang.text('كل الحالات')"
+          [options]="returnStatusOptions" [ngModel]="returnFilter" (ngModelChange)="returnFilter = $event; load(1)" />
+      </label>
+    }
+  </div>
+  @if (filterError()) {
+    <p role="alert">{{ lang.text(filterError()) }}</p>
+    <button class="button secondary compact" type="button" (click)="loadBusinesses()">{{ lang.text('إعادة تحميل الأنشطة') }}</button>
+  }
+  @if (openError()) { <p role="alert">{{ lang.text(openError()) }}</p> }
+  @let result = returnsView ? returnPage() : page();
+  @if (loading()) { <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل الطلبات…') }}</p> }
+  @else if (error()) {
+    <div class="admin-empty"><p role="alert">{{ lang.text(error()) }}</p><button class="button secondary" type="button"
+      (click)="load(result?.pageIndex ?? 1)">{{ lang.text('إعادة المحاولة') }}</button></div>
+  } @else if (result) {
+    @if (result.data.length) {
+      @if (returnsView) {
+        <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول المرتجعات')">
+          <table class="admin-table"><thead><tr><th scope="col">{{ lang.text('المرتجع') }}</th><th scope="col">{{ lang.text('العميل') }}</th>
+            <th scope="col">{{ lang.text('النوع') }}</th><th scope="col">{{ lang.text('الحالة') }}</th><th scope="col">{{ lang.text('الإجراءات') }}</th></tr></thead>
+            <tbody>@for (item of returnPage()?.data; track item.id) {
+              <tr><td>#{{ item.id }} <div class="admin-subtle">{{ item.businessName }} · {{ lang.text('طلب #') }}{{ item.orderId }}</div></td>
+                <td>{{ item.customerName }}</td><td>{{ lang.text(returnTypes[item.returnStatus]) }}</td>
+                <td>{{ lang.text(returnStatuses[item.deliveryStatus]) }}</td>
+                <td><button class="button secondary compact" type="button" [disabled]="openingOrder() !== null"
+                  (click)="openReturnOrder(item.orderId)">
+                  {{ openingOrder() === item.orderId ? lang.text('جارٍ فتح الطلب…') : lang.text('فتح الطلب') }}</button></td></tr>
+            }</tbody>
+          </table>
+        </div>
+      } @else {
+      <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول الطلبات')">
+        <table class="admin-table"><thead><tr><th>{{ lang.text('الطلب') }}</th><th>{{ lang.text('العميل') }}</th><th>{{ lang.text('المنطقة') }}</th><th>{{ lang.text('الحالة') }}</th><th>{{ lang.text('الإجراءات') }}</th></tr></thead>
+          <tbody>@for (order of page()?.data; track order.id) {
+            <tr><td>#{{ order.id }}<div class="admin-subtle">{{ order.businessName }}</div></td>
+              <td>{{ order.customerName }}</td><td>{{ order.areaName }}</td><td>{{ lang.text(orderStatuses[order.deliveryStatus]) }}</td>
+              <td><button class="button secondary compact" type="button" (click)="open(order)">{{ lang.text('فتح الطلب') }}</button></td></tr>
+          }</tbody>
+        </table>
+      </div>
+      }
+    } @else { <p class="admin-empty">{{ returnsView ? lang.text('مفيش مرتجعات بالاختيارات دي.') : lang.text('مفيش طلبات بالاختيارات دي.') }}</p> }
+    @if (result.pagesCount > 1 || result.pageIndex > 1) {
+      <div class="admin-pagination"><button class="button secondary compact" type="button" [disabled]="result.pageIndex <= 1"
+        (click)="load(result.pageIndex - 1)">{{ lang.text('السابق') }}</button><span>{{ result.pageIndex }} {{ lang.text('من') }} {{ result.pagesCount }}</span>
+        <button class="button secondary compact" type="button" [disabled]="result.pageIndex >= result.pagesCount"
+          (click)="load(result.pageIndex + 1)">{{ lang.text('التالي') }}</button></div>
+    }
+  }
+</section>
+
+@if (selected(); as order) {
+  <wasalha-admin-dialog [title]="lang.text('طلب رقم ') + order.id" [busy]="busy()" (dismissed)="close()">
+    @if (panel() === 'details') {
+      <p>{{ order.customerName }} · {{ lang.text(orderStatuses[order.deliveryStatus]) }}</p>
+      @if (!employee && (order.deliveryStatus === 4 || order.deliveryStatus === 5)) {
+        <button class="button primary compact" type="button" (click)="begin('retry', order)">{{ lang.text('طلب محاولة توصيل جديدة') }}</button>
+      }
+      <div class="workflow-actions"><strong>{{ lang.text('المرتجعات') }}</strong>
+        @if (!employee && order.deliveryStatus === 3 && !loadingReturns() && !returnError()
+          && !returns().some(openReturn)) {
+          <button class="button primary compact" type="button" (click)="begin('return', order)">{{ lang.text('إنشاء مرتجع') }}</button>
+        }
+      </div>
+      @if (loadingReturns()) { <p role="status">{{ lang.text('جارٍ تحميل المرتجعات…') }}</p> }
+      @else if (returnError()) {
+        <p role="alert">{{ lang.text(returnError()) }}</p><button class="button secondary compact" type="button" (click)="loadReturns(order)">{{ lang.text('إعادة التحميل') }}</button>
+      } @else if (returns().length) {
+        <ul class="workflow-returns">@for (item of returns(); track item.id) {
+          <li>#{{ item.id }} · {{ lang.text(returnTypes[item.returnStatus]) }} · {{ lang.text(returnStatuses[item.deliveryStatus]) }}
+            @if (!employee && item.deliveryStatus === 4 && !returns().some(openReturn)) {
+              <button class="button secondary compact" type="button" (click)="begin('retry', order, item)">{{ lang.text('إعادة محاولة الاستلام') }}</button>
+            }
+            @if (item.reason) { <div class="admin-subtle">{{ item.reason }}</div> }
+          </li>
+        }</ul>
+      } @else { <p class="admin-subtle">{{ lang.text('مفيش مرتجعات للطلب.') }}</p> }
+      @if (trackingLoading()) { <p role="status">{{ lang.text('جارٍ تحميل سجل الطلب…') }}</p> }
+      @else if (trackingError()) { <p role="alert">{{ lang.text(trackingError()) }}</p>
+        <button class="button secondary compact" type="button" (click)="loadTracking(order)">{{ lang.text('إعادة تحميل السجل') }}</button>
+      }
+      @if (tracking(); as data) { <wasalha-order-tracking [tracking]="data" /> }
+    } @else {
+      <form #workflowForm="ngForm" (ngSubmit)="save(order)">
+        <div class="admin-form-grid">
+          @if (panel() === 'return') {
+            <label>{{ lang.text('نوع المرتجع') }}
+              <wasalha-select fieldId="return-status" [placeholder]="lang.text('نوع المرتجع')" name="returnStatus"
+                [options]="returnTypeOptions" [(ngModel)]="returnStatus" />
+            </label>
+            <label>{{ lang.text('طريقة رد المبلغ') }}
+              <wasalha-select fieldId="refund-method" [placeholder]="lang.text('طريقة رد المبلغ')" name="refundMethod"
+                [options]="paymentMethodOptions" [(ngModel)]="paymentMethod" />
+            </label>
+            @if (returnStatus !== 2) {
+              <label>{{ lang.text('مبلغ الاسترداد') }}<input name="refundAmount" type="number" min="0" [max]="order.orderPrice"
+                step="0.01" required [(ngModel)]="refundAmount" /></label>
+              <div class="workflow-lines"><strong>{{ lang.text('الكميات المرتجعة') }}</strong>
+                @for (item of order.items; track item.id) {
+                  <label>{{ item.itemType }} ({{ item.quantity }})
+                    <input [name]="'qty-' + item.id" type="number" min="0" [max]="item.quantity" step="1" [(ngModel)]="quantities[item.id]" />
+                  </label>
+                }
+              </div>
+            } @else { <p class="admin-subtle wide">{{ lang.text('المرتجع الكلي يشمل كل البنود وقيمة الطلب') }} {{ order.orderPrice }} {{ lang.text('ج.م.') }}</p> }
+            @if (returnStatus === 0) {
+              <label>{{ lang.text('قيمة الاستبدال') }}<input name="exchangeAmount" type="number" min="0" step="0.01" required [(ngModel)]="exchangeAmount" /></label>
+              <div class="workflow-lines">
+                <strong>{{ lang.text('بنود الاستبدال') }}</strong>
+                @for (item of exchangeItems; track item; let i = $index) {
+                  <div class="workflow-item">
+                    <label>{{ lang.text('البند') }}<input [name]="'item-' + i" maxlength="120" required [(ngModel)]="item.itemType" /></label>
+                    <label>{{ lang.text('الكمية') }}<input [name]="'quantity-' + i" type="number" min="1" step="1" required [(ngModel)]="item.quantity" /></label>
+                    <label>{{ lang.text('التعامل') }}
+                      <wasalha-select [fieldId]="'sensitivity-' + i" [placeholder]="lang.text('التعامل')" [name]="'sensitivity-' + i"
+                        [options]="sensitivityOptions" [(ngModel)]="item.sensitivity" />
+                    </label>
+                    <button class="button secondary compact" type="button" [disabled]="exchangeItems.length < 2"
+                      (click)="exchangeItems.splice(i, 1)">{{ lang.text('حذف') }}</button>
+                  </div>
+                }
+                <button class="button secondary compact" type="button" (click)="addItem()">{{ lang.text('إضافة بند') }}</button>
+              </div>
+            }
+          }
+          <label>{{ lang.text('دافع الرسوم') }}
+            <wasalha-select fieldId="payer" [placeholder]="lang.text('دافع الرسوم')" name="payer"
+              [options]="payerOptions" [(ngModel)]="payer" />
+          </label>
+          <label class="wide">{{ lang.text('السبب') }}<input name="reason" maxlength="250" [(ngModel)]="reason" /></label>
+        </div>
+        @if (actionError()) { <p class="admin-banner" role="alert">{{ lang.text(actionError()) }}</p> }
+        <div class="admin-dialog-actions">
+          <button class="button secondary" type="button" [disabled]="busy()" (click)="begin('details', order)">{{ lang.text('رجوع') }}</button>
+          <button class="button primary" type="submit" [disabled]="busy() || workflowForm.invalid">
+            {{ panel() === 'retry' ? lang.text('حفظ المحاولة الجديدة') : lang.text('حفظ المرتجع') }}
+          </button>
+        </div>
+      </form>
+    }
+  </wasalha-admin-dialog>
+}

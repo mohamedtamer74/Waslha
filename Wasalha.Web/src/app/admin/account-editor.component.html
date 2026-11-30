@@ -1,0 +1,84 @@
+<wasalha-admin-dialog [title]="lang.text(title())" [busy]="busy()" (dismissed)="dismissed.emit()">
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="admin-form-grid">
+      @if (!fixedKind() && !merchantMode() && (!account() || assignedKinds().length > 1)) {
+        <label class="wide">{{ account() ? lang.text('ملف الدور') : lang.text('نوع الحساب') }}
+          <wasalha-select fieldId="account-kind" [placeholder]="account() ? 'ملف الدور' : 'نوع الحساب'" [options]="kindOptions()"
+            [ngModel]="currentKind()" (ngModelChange)="changeKind($any($event))" [ngModelOptions]="{standalone: true}" [blocked]="busy()" />
+        </label>
+      }
+      <label>{{ lang.text('الاسم الكامل') }} <input formControlName="name" maxlength="100" required /></label>
+      <label>{{ lang.text('اسم المستخدم') }} <input formControlName="username" maxlength="50" dir="ltr" [readOnly]="!!account()" autocomplete="off" required /></label>
+      <label>{{ lang.text('رقم الهاتف') }} <input formControlName="phoneNumber" type="tel" dir="ltr" maxlength="30" required /></label>
+      <label>{{ lang.text('البريد الإلكتروني') }} <small>{{ account() ? lang.text('اتركه فارغًا للإبقاء على المسجّل') : lang.text('اختياري') }}</small>
+        <input formControlName="email" type="email" dir="ltr" maxlength="128" />
+      </label>
+      <label class="wide">{{ account() ? lang.text('كلمة مرور جديدة (اختياري)') : lang.text('كلمة المرور') }}
+        <input formControlName="password" type="password" autocomplete="new-password" maxlength="256" [required]="!account()" />
+      </label>
+      @if (loading()) {
+        <p class="admin-subtle wide" role="status">{{ lang.text('جارٍ تحميل بيانات الحساب…') }}</p>
+      }
+      @if (loadError()) {
+        <div class="wide"><p class="admin-banner" role="alert">{{ lang.text(loadError()) }}</p>
+          <button type="button" class="button secondary compact" (click)="retryLoad()">{{ lang.text('إعادة التحميل') }}</button>
+        </div>
+      }
+      @if (currentKind() === 'Merchant') {
+        <h3>{{ lang.text('إعدادات التاجر') }}</h3>
+        <label>{{ lang.text('محاولات التوصيل المجانية') }} <input formControlName="freeDelivery" inputmode="numeric" /></label>
+        <label>{{ lang.text('محاولات الإرجاع المجانية') }} <input formControlName="freeReturn" inputmode="numeric" /></label>
+      }
+      @if (currentKind() === 'Employee' && !merchantMode()) {
+        <h3>{{ lang.text('التبعية للتاجر') }}</h3>
+        <label class="wide">{{ lang.text('التاجر') }}
+          <wasalha-select fieldId="account-merchant" placeholder="اختر تاجرًا" [options]="merchantFieldOptions()" formControlName="merchant"
+            (selected)="selectMerchant(+$any($event))" [blocked]="initialMerchantId() !== null || profileLoading() || busy()" required />
+        </label>
+        @if (!loading() && !loadError() && !merchantChoices().length) {
+          <p class="admin-subtle wide">{{ lang.text('لا توجد حسابات تجار متاحة. أضف تاجرًا أولًا.') }}</p>
+        }
+      }
+      @if (currentKind() === 'Delivery') {
+        <h3>{{ lang.text('بيانات المندوب والمركبة') }}</h3>
+        <label>{{ lang.text('رقم بديل') }} <input formControlName="phone2" type="tel" dir="ltr" maxlength="30" /></label>
+        <label>{{ lang.text('طريقة صرف العمولة') }}
+          <wasalha-select fieldId="account-earning" placeholder="طريقة صرف العمولة" [options]="earningOptions" formControlName="earning" />
+        </label>
+        <label class="wide">{{ lang.text('نسبة العمولة (%)') }} <small>{{ lang.text('من رسوم التوصيل') }}</small>
+          <input formControlName="amount" [attr.aria-label]="lang.text('نسبة العمولة (%)')" inputmode="decimal" dir="ltr"
+            [required]="form.controls.earning.value === '1'" />
+        </label>
+        <label>{{ lang.text('ماركة المركبة') }} <input formControlName="vehicleBrand" required /></label>
+        <label>{{ lang.text('طراز المركبة') }} <input formControlName="vehicleModel" required /></label>
+        <label class="wide">{{ lang.text('رقم اللوحة') }} <input formControlName="vehiclePlateNumber" required /></label>
+        @if (!loading() && !loadError()) {
+          <wasalha-delivery-area-picker class="wide" [options]="options()" [selected]="selected()"
+            [disabled]="busy()" (selectionChange)="selected.set($event)" />
+        }
+      }
+      @if (optionsTitle() && !loading() && !loadError() && (currentKind() !== 'Employee' || form.controls.merchant.value)) {
+        <fieldset class="admin-checklist">
+          <legend>{{ lang.text(optionsTitle()) }} · {{ selected().length }} {{ lang.text('محدّد') }}</legend>
+          @if (options().length > 7) {
+            <input type="search" [placeholder]="lang.text('بحث في القائمة')" [attr.aria-label]="lang.text('بحث في القائمة')" #filter
+              [value]="query()" (input)="query.set(filter.value)" (keydown.enter)="$event.preventDefault()" />
+          }
+          <div>
+            @for (entry of visibleOptions(); track entry.id) {
+              <label><input type="checkbox" [checked]="selected().includes(entry.id)"
+                (change)="setOption(entry.id, $any($event.target).checked)" /><span>{{ entry.name }}</span></label>
+            } @empty { <p class="admin-subtle">{{ options().length ? lang.text('لا توجد نتائج.') : lang.text(emptyOptions()) }}</p> }
+          </div>
+        </fieldset>
+      }
+    </div>
+    @if (error()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+    <div class="admin-dialog-actions">
+      <button type="button" class="button secondary" [disabled]="busy()" (click)="dismissed.emit()">{{ lang.text('إلغاء') }}</button>
+      <button type="submit" class="button primary" [disabled]="busy() || loading() || !!loadError()">
+        {{ busy() ? lang.text('جارٍ الحفظ…') : lang.text(submitLabel()) }}
+      </button>
+    </div>
+  </form>
+</wasalha-admin-dialog>

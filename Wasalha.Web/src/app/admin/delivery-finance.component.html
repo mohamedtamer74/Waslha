@@ -1,0 +1,151 @@
+<header class="admin-heading"><div><h1>{{ lang.text('التحصيل والتسويات') }}</h1><p>{{ lang.text('راجع النقد المحصّل وسوّي حسابات التجار والمندوبين.') }}</p></div></header>
+<div class="finance-tabs" role="group" [attr.aria-label]="lang.text('التحصيل والتسويات')">
+  <button class="button compact" [class.primary]="view()==='cash'" [class.secondary]="view()!=='cash'" [disabled]="loading() || busy()"
+    [attr.aria-pressed]="view()==='cash'" (click)="changeView('cash')">{{ lang.text('النقد المحصّل') }}</button>
+  <button class="button compact" [class.primary]="view()==='settlements'" [class.secondary]="view()!=='settlements'" [disabled]="loading() || busy()"
+    [attr.aria-pressed]="view()==='settlements'" (click)="changeView('settlements')">{{ lang.text('التسويات') }}</button>
+</div>
+@if (success()) { <p class="admin-banner success" role="status">{{ lang.text(success()) }}</p> }
+@if (error()) { <p class="admin-banner" role="alert">{{ lang.text(error()) }}</p> }
+@if (view() === 'cash') {
+  <section class="admin-panel" [attr.aria-label]="lang.text('النقد المحصّل')">
+    @let page = handovers();
+    <div class="finance-panel">
+      <div class="admin-form-grid">
+        <label>{{ lang.text('نوع التحصيل') }}
+          <wasalha-select fieldId="finance-cash-returns" placeholder="نوع التحصيل" [options]="cashReturnsOptions"
+            [ngModel]="cashReturns" (ngModelChange)="cashReturns = $any($event); loadCash()" [blocked]="loading() || busy()" />
+        </label>
+        <label>{{ lang.text('حالة التسليم') }}
+          <wasalha-select fieldId="finance-cash-ready" placeholder="حالة التسليم" [options]="cashReadyOptions"
+            [ngModel]="cashReady" (ngModelChange)="cashReady = $any($event); loadCash()" [blocked]="loading() || busy()" />
+        </label>
+      </div>
+      <div class="finance-preview">
+        <button class="button secondary compact" type="button" [disabled]="loading() || busy()" (click)="loadCash(page?.pageIndex ?? 1)">{{ lang.text('تحديث القائمة') }}</button>
+        @if (page && !loading() && !error()) {
+          <span>{{ lang.text('لسه مع المندوبين') }} <strong>{{ page.pendingHandover | number:'1.2-2' }} {{ lang.text('ج.م') }}</strong></span>
+          <span>{{ lang.text('بانتظار تأكيد الاستلام') }} <strong>{{ page.pendingConfirmation | number:'1.2-2' }} {{ lang.text('ج.م') }}</strong></span>
+        }
+      </div>
+    </div>
+    @if (loading()) { <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل التحصيلات…') }}</p> }
+    @else if (!error() && page) {
+      @if (page.data.length) {
+        <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول التحصيلات')">
+          <table class="admin-table"><thead><tr><th>{{ lang.text('المرجع') }}</th><th>{{ lang.text('المندوب') }}</th><th>{{ lang.text('المبلغ') }}</th><th>{{ lang.text('الحالة') }}</th><th>{{ lang.text('الإجراء') }}</th></tr></thead>
+            <tbody>@for (row of page.data; track row.id) {
+              <tr><td>{{ row.returnOrderId ? lang.text('مرتجع') : lang.text('طلب') }} #{{ row.returnOrderId ?? row.orderId }}</td>
+                <td>{{ row.deliveryName }}</td><td>{{ row.amountCollected | number:'1.2-2' }} {{ lang.text('ج.م') }}</td>
+                <td>{{ row.ready ? lang.text('في انتظار تأكيد الإدارة') : lang.text('في انتظار تسليم المندوب') }}</td>
+                <td>@if (row.ready) { <button class="button secondary compact" (click)="openHandover(row)">{{ lang.text('تأكيد الاستلام') }}</button> }</td></tr>
+            }</tbody>
+          </table>
+        </div>
+      } @else { <p class="admin-empty">{{ lang.text('مفيش تحصيلات نقدية معلّقة.') }}</p> }
+      @if (page.pagesCount > 1 || page.pageIndex > 1) {
+        <div class="admin-pagination"><button class="button secondary compact" [disabled]="page.pageIndex <= 1" (click)="loadCash(page.pageIndex - 1)">{{ lang.text('السابق') }}</button>
+          <span>{{ page.pageIndex }} {{ lang.text('من') }} {{ page.pagesCount }}</span>
+          <button class="button secondary compact" [disabled]="page.pageIndex >= page.pagesCount" (click)="loadCash(page.pageIndex + 1)">{{ lang.text('التالي') }}</button></div>
+      }
+    }
+  </section>
+} @else {
+  <section class="admin-panel finance-panel" [attr.aria-label]="lang.text('تسوية الحساب')">
+    <div class="finance-tabs" role="group" [attr.aria-label]="lang.text('نوع الحساب')">
+      <button type="button" class="button secondary compact" [attr.aria-pressed]="accountKind === 'courier'"
+        [disabled]="loading() || busy()" (click)="changeAccountKind('courier')">{{ lang.text('المندوبون') }}</button>
+      <button type="button" class="button secondary compact" [attr.aria-pressed]="accountKind === 'merchant'"
+        [disabled]="loading() || busy()" (click)="changeAccountKind('merchant')">{{ lang.text('التجار') }}</button>
+    </div>
+    @if (loading()) { <p role="status">{{ lang.text('جارٍ تحميل الحسابات…') }}</p> }
+    @else if (accounts().length) {
+      <form #form="ngForm" (ngSubmit)="preview()">
+        <fieldset class="admin-form-grid" [disabled]="busy()">
+          <div class="finance-account-field">
+            <label for="settlement-account">{{ accountKind === 'courier' ? lang.text('المندوب') : lang.text('التاجر') }}</label>
+            <wasalha-select fieldId="settlement-account" placeholder="اختر الحساب" [options]="accountOptions()" name="courier"
+              [ngModel]="userId" (ngModelChange)="chooseAccount($any($event))" required />
+          </div>
+          @if (accountKind === 'courier') {
+            <label>{{ lang.text('نوع التسوية') }}
+              <wasalha-select fieldId="settlement-wallet" placeholder="نوع التسوية" [options]="walletOptions" name="wallet" [(ngModel)]="wallet" />
+            </label>
+          }
+          <label>{{ lang.text('من تاريخ') }}<wasalha-date fieldId="finance-from" [min]="null" name="fromDate" [(ngModel)]="fromDate" /></label>
+          <label>{{ lang.text('إلى تاريخ') }}<wasalha-date fieldId="finance-to" [min]="null" name="toDate" [(ngModel)]="toDate" /></label>
+          <label class="wide">{{ lang.text('ملاحظات') }}<input name="notes" maxlength="250" [(ngModel)]="notes" /></label>
+        </fieldset>
+        @if (account; as item) {
+          @if (item.walletBalance !== null && item.walletDirection !== null) {
+            <p>{{ lang.text('رصيد المحفظة') }} <strong>{{ item.walletBalance | number:'1.2-2' }} {{ lang.text('ج.م') }}</strong> · {{ lang.text(balanceLabel(item.walletDirection)) }}</p>
+          } @else { <p class="admin-subtle">{{ lang.text('الحساب ده ملوش محفظة.') }}</p> }
+        }
+        <div class="finance-preview"><button class="button primary" type="submit" [disabled]="form.invalid || busy()">{{ lang.text('معاينة التسوية') }}</button></div>
+      </form>
+    } @else if (error()) {
+      <button class="button secondary" (click)="loadAccounts()">{{ lang.text('إعادة تحميل الحسابات') }}</button>
+    } @else { <p>{{ lang.text('مفيش حسابات من النوع ده.') }}</p> }
+  </section>
+
+  @if (userId) {
+    <section class="admin-panel" [attr.aria-label]="lang.text('سجل التسويات')">
+      @let page = history();
+      <div class="admin-toolbar"><strong>{{ lang.text('سجل التسويات') }}</strong></div>
+      @if (historyLoading()) { <p class="admin-empty" role="status">{{ lang.text('جارٍ تحميل التسويات…') }}</p> }
+      @else if (historyError()) {
+        <div class="admin-empty"><p role="alert">{{ lang.text(historyError()) }}</p><button class="button secondary" (click)="loadHistory(1)">{{ lang.text('إعادة المحاولة') }}</button></div>
+      } @else if (page) {
+        @if (page.data.length) {
+          <div class="admin-table-scroll" tabindex="0" role="region" [attr.aria-label]="lang.text('جدول التسويات')">
+            <table class="admin-table"><thead><tr><th>{{ lang.text('التسوية') }}</th><th>{{ lang.text('البداية') }}</th><th>{{ lang.text('النهاية') }}</th><th>{{ lang.text('الإجمالي') }}</th><th>{{ lang.text('ملاحظات') }}</th></tr></thead>
+              <tbody>@for (row of page.data; track row.id) {
+                <tr><td>#{{ row.id }}</td><td>{{ row.fromDate | date:'dd/MM/yyyy' }}</td><td>{{ row.toDate | date:'dd/MM/yyyy' }}</td>
+                  <td><bdi>{{ row.totalAmount | number:'1.2-2' }} {{ lang.text('ج.م') }}</bdi> · {{ lang.text(balanceLabel(row.direction)) }}</td><td>{{ row.notes || '—' }}</td></tr>
+              }</tbody>
+            </table>
+          </div>
+        } @else { <p class="admin-empty">{{ lang.text('لسه مفيش تسويات للحساب.') }}</p> }
+        @if (page.pagesCount > 1 || page.pageIndex > 1) {
+          <div class="admin-pagination"><button class="button secondary compact" [disabled]="page.pageIndex <= 1" (click)="loadHistory(page.pageIndex - 1)">{{ lang.text('السابق') }}</button>
+            <span>{{ page.pageIndex }} {{ lang.text('من') }} {{ page.pagesCount }}</span>
+            <button class="button secondary compact" [disabled]="page.pageIndex >= page.pagesCount" (click)="loadHistory(page.pageIndex + 1)">{{ lang.text('التالي') }}</button></div>
+        }
+      }
+    </section>
+  }
+}
+
+@if (selected(); as row) {
+  <wasalha-admin-dialog [title]="lang.text('تأكيد استلام النقد')" [busy]="busy()" (dismissed)="selected.set(null)">
+    <p>{{ lang.text('أكد بعد استلام') }} {{ row.amountCollected | number:'1.2-2' }} {{ lang.text('ج.م') }} {{ lang.text('فعليًا من') }} {{ row.deliveryName }}.</p>
+    @if (dialogError()) { <p class="admin-banner" role="alert">{{ lang.text(dialogError()) }}</p> }
+    <div class="admin-dialog-actions">
+      <button class="button secondary" [disabled]="busy()" (click)="selected.set(null)">{{ lang.text('إلغاء') }}</button>
+      <button class="button primary" [disabled]="busy()" (click)="confirmCash(row)">{{ lang.text('حفظ تأكيد الاستلام') }}</button>
+    </div>
+  </wasalha-admin-dialog>
+}
+
+@if (prepared(); as entry) {
+  <wasalha-admin-dialog [title]="lang.text('معاينة التسوية')" [busy]="busy()" (dismissed)="prepared.set(null)">
+    <p>{{ entry.name }} · {{ entry.wallet ? lang.text('حركات المحفظة') : lang.text('مستحقات التوصيل والمرتجعات') }}</p>
+    @if (entry.preview.count) {
+      <p>{{ lang.text('عدد الحركات') }} {{ entry.preview.count }} · {{ lang.text('صافي التسوية') }} {{ entry.preview.total | number:'1.2-2' }} {{ lang.text('ج.م') }} · {{ lang.text(balanceLabel(entry.preview.direction)) }}</p>
+      @if (entry.preview.direction !== balanceDirections.balanced) {
+        <p>{{ entry.preview.direction === balanceDirections.credit ? lang.text('الشركة تدفع لصاحب الحساب.') : lang.text('صاحب الحساب يدفع للشركة.') }}</p>
+      }
+      <p class="admin-subtle">{{ lang.text('من') }} {{ entry.input.fromDate }} {{ lang.text('إلى') }} {{ entry.input.toDate }}</p>
+      <ul>
+        @for (line of entry.preview.breakdown; track line.kind) {
+          <li>{{ lang.text(breakdownLabels[line.kind]) }} · {{ line.amount | number:'1.2-2' }} {{ lang.text('ج.م') }}</li>
+        }
+      </ul>
+    } @else { <p>{{ lang.text('مفيش حركات غير مسوّاة في الفترة دي.') }}</p> }
+    @if (dialogError()) { <p class="admin-banner" role="alert">{{ lang.text(dialogError()) }}</p> }
+    <div class="admin-dialog-actions">
+      <button class="button secondary" [disabled]="busy()" (click)="prepared.set(null)">{{ lang.text('إغلاق') }}</button>
+      <button class="button primary" [disabled]="busy() || !entry.preview.count" (click)="settle(entry)">{{ lang.text('تأكيد التسوية') }}</button>
+    </div>
+  </wasalha-admin-dialog>
+}

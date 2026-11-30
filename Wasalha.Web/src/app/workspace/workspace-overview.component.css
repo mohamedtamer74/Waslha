@@ -1,0 +1,26 @@
+.overview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+}
+
+.overview-picker { display: grid; gap: 6px; flex: 0 1 20rem; min-width: 0; }
+.overview-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 12px;
+  margin-block: 16px;
+}
+.overview-metrics div { padding: 14px; }
+.overview-metrics dd { margin: 4px 0 0; font-size: 1.6rem; font-weight: 700; }
+.overview-chart { margin-block-start: 16px; }
+.overview-chart-canvas { position: relative; height: 260px; padding: 10px 14px 14px; }
+.overview-recent { margin-block-start: 16px; }
+
+@media (max-width: 720px) {
+  .overview-chart-canvas { height: 210px; }
+}
